@@ -1,6 +1,6 @@
 # 第2章 理論（実装されている式）
 
-本章は、`dftd3` と `dftd2` が**実際にコードで計算している式**をまとめます。結論（式）を先に示し、導出は付録 [A1](A1_derivation_d3.md)（D3）と [A2](A2_derivation_d2.md)（D2）に回します。各式にはソースの行番号を付けます。出典の記号：`D3` = `src/force/dftd3/dftd3.cu`、`D2` = `src/force/dftd2.cu`、`P3` = `src/force/dftd3/dftd3para.cuh`（行番号は `develop` `7c15e99c` の内容を 2026-11-07 に読み直して再導出したもの。ファイルの配置は upstream の再構成（VER-0027）の後）。
+本章は、`dftd3` と `dftd2` が**実際にコードで計算している式**をまとめます。結論（式）を先に示し、導出は付録 [A1](A1_derivation_d3.md)（D3）と [A2](A2_derivation_d2.md)（D2）に回します。各式にはソースの行番号を付けます。出典の記号：`D3` = `src/force/dftd3/dftd3.cu`、`D2` = `src/force/dftd2.cu`、`P3` = `src/force/dftd3/dftd3para.cuh`（行番号は `develop` `abce7d8d`（upstream/master `a0555f0d` のマージ後）の内容から 2026-11-29 に再導出したもの。ファイルの配置は upstream の再構成（VER-0027）の後）。
 
 要点は次のとおりです。
 
@@ -20,7 +20,7 @@
 | $W_{ab} = -\partial E/\partial \varepsilon_{ab}$ | ビリアル（変形 $\mathbf{x} \to (1+\varepsilon)\mathbf{x}$ に対する）。GPUMD の規約で、$\sum_i x_{ia} F_{ib}$ に等しい | eV |
 | $C_6$ | 分散係数 | eV Å$^6$（コード内の D3 の表は Hartree bohr$^6$、読み出し後に変換） |
 
-**ビリアルの規約**：中心力のペアでは、ペアのビリアルは $-\mathbf{r}_{ij} \otimes \mathbf{F}_i$（$\mathbf{F}_i$ は $j$ から $i$ への力）です。コードは、このペアのビリアルを両原子に半分ずつ割り当てます [D3:712-720, 1249-1257（小箱、大箱）、D2:530-538, 551-553]。全原子の和は、ペアごとの $-\mathbf{r}\otimes\mathbf{F}$ の和に等しくなります。出力順は xx, yy, zz, xy, xz, yz, yx, zx, zy です [D3:765-773, D2:566-574]。
+**ビリアルの規約**：中心力のペアでは、ペアのビリアルは $-\mathbf{r}_{ij} \otimes \mathbf{F}_i$（$\mathbf{F}_i$ は $j$ から $i$ への力）です。コードは、このペアのビリアルを両原子に半分ずつ割り当てます [D3:708-716, 1247-1255（小箱、大箱）、D2:530-538, 551-553]。全原子の和は、ペアごとの $-\mathbf{r}\otimes\mathbf{F}$ の和に等しくなります。出力順は xx, yy, zz, xy, xz, yz, yx, zx, zy です [D3:761-769, D2:566-574]。
 
 ## 2.2 DFT-D3（BJ ダンピング、二体項のみ）
 
@@ -37,7 +37,7 @@ C_8^{ij} = 3\, C_6^{ij}\, \sqrt{Q_i Q_j}, \qquad \sqrt{Q_i} \equiv \texttt{r2r4}
 \quad\Longrightarrow\quad R_0^{ij} = \sqrt{3\,\texttt{r2r4}[Z_i]\,\texttt{r2r4}[Z_j]}
 $$
 
-- $s_6, s_8, a_1, a_2$ は汎関数ごとの BJ パラメータです。`dftd3 pbe` では $s_6 = 1.000$, $a_1 = 0.4289$, $s_8 = 0.7875$, $a_2 = 4.4407$ bohr です [D3:1976]。表の $a_2$ は bohr 単位で、`set_para` が `a2 * Bohr` で Å に変換して保持します [D3:1508]。
+- $s_6, s_8, a_1, a_2$ は汎関数ごとの BJ パラメータです。`dftd3 pbe` では $s_6 = 1.000$, $a_1 = 0.4289$, $s_8 = 0.7875$, $a_2 = 4.4407$ bohr です [D3:1995]。表の $a_2$ は bohr 単位で、`set_para` が `a2 * Bohr` で Å に変換して保持します [D3:1506]。
 - $C_6^{ij}$ は配位数に依存します（2.4 節）。
 - 総和は、各原子対とその周期イメージのうち距離が `rc_pot`（`dftd3` の第2引数）未満のものすべてにわたります。打ち切りは鋭く、エネルギーも力も打ち切り位置で連続にはなりません（平滑化の処理がコードに無い。打ち切り誤差の大きさは記録に無い）。
 - 3 体項（ATM）は含みません [VER-0001]。
@@ -46,12 +46,12 @@ $$
 
 | 式 | コード |
 |---|---|
-| $C_6^{ij}$ [eV Å$^6$] $= \texttt{HartreeBohr6}\times C_6[E_h\,a_0^6]$ | `c6 *= HartreeBohr6` [D3:701-702, 1228-1229] |
-| $R_0^2 = C_8/C_6 = 3\,\texttt{r2r4}_i \texttt{r2r4}_j \cdot \texttt{Bohr2}$ [Å$^2$] | `c8_over_c6` [D3:704, 1231] |
-| $C_8 = C_6 \cdot (C_8/C_6)$ | `c8` [D3:224（`d3_damped_pair`）] |
-| $f = a_1\sqrt{C_8/C_6} + a_2$ | `damp` [D3:230（`d3_damped_pair`）] |
-| $1/(r^6 + f^6)$, $1/(r^8 + f^8)$ | `damp_6`, `damp_8` [D3:231-234（`d3_damped_pair`）] |
-| 原子エネルギー $-\tfrac12 (s_6 C_6 d_6 + s_8 C_8 d_8)$ | `s_pe -= (...) * 0.5f` [D3:235（`d3_damped_pair`）、707, 1244] |
+| $C_6^{ij}$ [eV Å$^6$] $= \texttt{HartreeBohr6}\times C_6[E_h\,a_0^6]$ | `c6 *= HartreeBohr6` [D3:696-697, 1224-1225] |
+| $R_0^2 = C_8/C_6 = 3\,\texttt{r2r4}_i \texttt{r2r4}_j \cdot \texttt{Bohr2}$ [Å$^2$] | `c8_over_c6` [D3:699, 1227] |
+| $C_8 = C_6 \cdot (C_8/C_6)$ | `c8`（呼び出し側で作り `d3_pair` に渡す）[D3:700, 1228] |
+| $f = a_1\sqrt{C_8/C_6} + a_2$ | `damp` [D3:265（`d3_pair`、BJ の枝）] |
+| $1/(r^6 + f^6)$, $1/(r^8 + f^8)$ | `damp_6`, `damp_8` [D3:268-269（`d3_pair`、BJ の枝）] |
+| 原子エネルギー $-\tfrac12 (s_6 C_6 d_6 + s_8 C_8 d_8)$ | `pe = (...) * 0.5f` [D3:270（`d3_pair`、BJ の枝）]、`s_pe -= pe_pair` [D3:703, 1242] |
 
 ### ゼロダンピング D3(0)（`dftd3 ... zero`、DR-003）
 
@@ -64,11 +64,11 @@ $$
 - $R_0^{ij}$ は D3 の `r0ab`（Å、表から読む。コード上は `d3zero_r0ab`）で、BJ の $R_0 = \sqrt{C_8/C_6}$ とは別の量です。$r/R_0$ の形でしか現れないので、Å のまま使います。
 - $s_6, s_8, s_{r,6}, s_{r,8}$ は汎関数ごとの表（def2-QZVP 版、dftd3-lib `3c99ee9` から生成、VER-0023）です。PBE は $s_6 = 1$、$s_8 = 0.722$、$s_{r,6} = 1.217$ で、dftd3-lib と simple-dftd3 の両方と一致を確認しました [VER-0023 4 節]。$\alpha_8 = \alpha_6 + 2$ は `prg/main.f90` と `lib/api.f90` に基づきます [VER-0023 2 節]。論文 [Grimme et al., J. Chem. Phys. 132, 154104 (2010)] 自体は**読んでいません**（パラメータは二つのソフトウェア実装に対して検証したもの）[VER-0023 1 節]。
 - 力は、$g_n(r) = f_n(r)/r^n$ とおいて $\mathrm{d}g_n/\mathrm{d}r = -(g_n/r)\,\big[n - \alpha_n(1 - f_n)\big]$ から得ます（導出は A1.9 節）。C6 の配位数依存の項（`extra`）は BJ と同じ機構で、$D_i$ の中の $d_n$ を $g_n$ に置き換えるだけです。
-- 数値の扱い：$t = r/(s_{r,n}R_0) < 1$ と $t \ge 1$ で式の形を切り替え、どの $r$ でも桁あふれしません（A1.9 節）。小箱の配位数だけは double で計算します（`zero` のときのみ。BJ は float のまま、ビット単位で不変）[VER-0024 1 節]。
+- 数値の扱い：$t = r/(s_{r,n}R_0) < 1$ と $t \ge 1$ で式の形を切り替え、どの $r$ でも桁あふれしません（A1.9 節）。配位数は BJ と同じ float のカーネルで計算します（小箱・大箱とも。ADR-0009）。前版（`0f211a1d` まで）には、小箱の配位数だけを double で計算する経路がありましたが、upstream の D3(0)（PR #1935）の方式に揃えるため削除しました（過去の設計の記録は 05 章 5.1.4 節）。
 - 長さの定数は BJ と同じ `Bohr` で、simple-dftd3（CODATA 2018）との差により、ダンピング領域で相対 1.5×10⁻⁶ 程度の差が残ります [ADR-0003 項目 9, VER-0023 2 節]。
 - 三体項（ATM）は含みません。
 
-コードの対応（`src/force/dftd3/dftd3.cu`、`develop` `90bff065`）：$g_n$ と $h_n = n - \alpha_n(1-f_n)$ は `d3_zero_term<n>`（172-205 行）、BJ とゼロの切り替えは `d3_damped_pair`（212-253 行）。表は `src/force/dftd3/dftd3zero_table.cuh`（生成物）です。
+コードの対応（`src/force/dftd3/dftd3.cu`、`develop` `abce7d8d`）：$g_n$ と $h_n = n - \alpha_n(1-f_n)$ は `d3_zero_term<n>`（184-217 行）、ペアのエネルギーと力の係数は `d3_zero_pair`（221-243 行）、BJ とゼロの切り替えは `d3_pair<zero_damping>`（245-274 行。コンパイル時の選択）。表は `src/force/dftd3/dftd3zero_table.cuh`（upstream の PR #1935 のファイル。値は前版の表と一致を確認 [ADR-0009、VER-0042]）です。
 
 ### r2r4 と共有半径（コードに無い定義）
 
@@ -83,9 +83,9 @@ $$
 \qquad k_1 = 16,\quad R_i = \texttt{Bohr}\times\texttt{covalent\_radius}[Z_i]\ [\text{Å}]
 $$
 
-- $k_1 = 16$ は定数としてコードに埋め込まれています [D3:278, 1085]。
+- $k_1 = 16$ は定数としてコードに埋め込まれています [D3:300, 1081]。
 - 総和は `rc_cn`（`dftd3` の第3引数）未満のペアだけです。打ち切りは鋭く、平滑化はありません。
-- 配位数は、BJ では小箱・大箱とも `float` で累積されます [D3:299, 1041]。ゼロダンピングの小箱経路だけは `double` で累積します（`cn_sum_small_box<double>`、D3:304）。大箱は両方とも `float` です。
+- 配位数は、BJ でもゼロダンピングでも、小箱・大箱とも `float` で累積されます [D3:292-302（小箱）、1037, 1081（大箱）]。前版にあった、ゼロダンピングの小箱だけ `double` の累積（`cn_sum_small_box<double>`）は ADR-0009 で削除されました。
 - この関数の微分 $\partial\,\mathrm{count}/\partial r = -k_{12}\,r$ には $k_{12} = 16(R_i+R_j)\,e/[(1+e)^2 r^3]$ が現れます。$e = \exp[-16((R_i+R_j)/r - 1)]$ です（2.5 節、A1.3 節）。
 
 ## 2.4 C6 の補間（D3）
@@ -103,20 +103,34 @@ C_6^{ij} = \frac{\sum_{a,b} C^{\mathrm{ref}}_{6,ab}\; w_i[a]\; w_j[b]}{\left(\su
 = \frac{\mathcal{Z}}{\mathcal{W}}
 $$
 
-- $k_3 = 4$ も定数です [D3:71]。重みはその原子の配位数が確定した後に**原子ごとに一度**計算して保持し（`store_cn_weights` [D3:62-75]）、ペアのループでは掛けて足すだけにしています。ガウス重みの指数が $-4(\mathrm{CN}_i - \mathrm{ref}_a)^2 - 4(\mathrm{CN}_j - \mathrm{ref}_b)^2$ と**和**になるので、積 $w_i[a]\,w_j[b]$ に分解できるためです（A1.5 節）。
-- $\partial C_6^{ij}/\partial \mathrm{CN}_i$ はコードで `dc6`（Z/W 形式）として求めます [D3:156-163]。
+**実装では、分母を原子ごとに先に割り込んだ重みを保持します**（ADR-0008、2026-11-18。前版の本節は、保存した重みから $\mathcal{Z}/\mathcal{W}$ をペアごとに作る形でした）。原子 $i$ について $d_a = \mathrm{CN}_i - \mathrm{CN}^{\mathrm{ref}}_{Z_i,a}$、$m = \min_a d_a^2$ として、
 
 $$
-\frac{\partial w_i[a]}{\partial \mathrm{CN}_i} = -8\,(\mathrm{CN}_i - \mathrm{ref}_a)\,w_i[a]\ \ [\text{D3:99}],\qquad
-\frac{\partial C_6^{ij}}{\partial \mathrm{CN}_i} = \frac{\partial_i\mathcal{Z}}{\mathcal{W}} - C_6^{ij}\,\frac{\partial_i\mathcal{W}}{\mathcal{W}}
+\tilde w_i[a] = \frac{\exp[-k_3 (d_a^2 - m)]}{\sum_{a'} \exp[-k_3 (d_{a'}^2 - m)]},\qquad \sum_a \tilde w_i[a] = 1
 $$
 
-（$\partial_i$ は $w_i[a] \to \partial w_i[a]/\partial \mathrm{CN}_i$ の置換、$\mathcal{W} = (\sum w_i)(\sum w_j)$。）
+を `store_cn_weights` が保存します [D3:71-94]。シフト $m$ は分子と分母で打ち消し合うので、$\tilde w$ は元の重みの比に（丸めを除いて）等しく、最も近い参照点の指数がちょうど 1 になるため、どの配位数でもアンダーフローしません。したがって
 
-特別な場合 [D3:123-126, 156-164]：
+$$
+C_6^{ij} = \sum_{a,b} C^{\mathrm{ref}}_{6,ab}\,\tilde w_i[a]\,\tilde w_j[b]\quad(\text{コードの }Z)
+$$
+
+で、$\mathcal{W}$ での除算は要りません [D3:130-177]。
+
+- $k_3 = 4$ も定数です [D3:87]。重みはその原子の配位数が確定した後に**原子ごとに一度**計算して保持し（`store_cn_weights` [D3:71-94]）、ペアのループでは掛けて足すだけにしています。ガウス重みの指数が $-4(\mathrm{CN}_i - \mathrm{ref}_a)^2 - 4(\mathrm{CN}_j - \mathrm{ref}_b)^2$ と**和**になるので、積 $w_i[a]\,w_j[b]$ に分解できるためです（A1.5 節）。
+- $\partial C_6^{ij}/\partial \mathrm{CN}_i$ はコードで `dc6` として求めます [D3:104-126（`load_cn_weights`）、D3:130-177]。正規化した重みの微分は、正規化の分の微分を含めて
+
+$$
+\frac{\partial \tilde w_i[a]}{\partial \mathrm{CN}_i} = -8\,\tilde w_i[a]\,\big(d_a - \bar d\big),\quad \bar d = \sum_{a'} \tilde w_i[a']\,d_{a'}\quad [\text{D3:122}],\qquad
+\frac{\partial C_6^{ij}}{\partial \mathrm{CN}_i} = \sum_{a,b} C^{\mathrm{ref}}_{6,ab}\,\frac{\partial \tilde w_i[a]}{\partial \mathrm{CN}_i}\,\tilde w_j[b]
+$$
+
+です（導出は A1.5 節。元の重みの比の微分 $\partial_i\mathcal{Z}/\mathcal{W} - C_6\,\partial_i\mathcal{W}/\mathcal{W}$ と数学的に同じです）。
+
+特別な場合 [D3:144-147]：
 
 - 両方の元素の参照が 1 個ずつなら $C_6 = C^{\mathrm{ref}}_{6,00}$、$\partial C_6/\partial\mathrm{CN} = 0$。
-- `float` で $\mathcal{W} < 10^{-30}$（重みがアンダーフロー）なら、最後の参照同士の C6 に置き換え、微分は 0 にします。極端な配位数（密な H や Cu のクラスタ）では simple-dftd3 と大きくずれることがあり、upstream の `master` も同じ挙動です [UPSTREAM-0001、01 章 1.10 節]。
+- 前版にあった「`float` で $\mathcal{W} < 10^{-30}$ なら最後の参照同士の C6 に置き換え、微分は 0」という規則（upstream の元のコードと同じ挙動で、極端な配位数の密な H や Cu のクラスタで simple-dftd3 と大きくずれた）は、ADR-0008 で削除されました [UPSTREAM-0001、VER-0038、01 章 1.10 節]。
 
 ## 2.5 D3 の力とビリアル
 
@@ -132,7 +146,7 @@ $$
 \mathbf{F}_i^{\mathrm{direct}} = \sum_{j} \left[\,6 s_6 C_6^{ij}\frac{r^4}{(r^6+f^6)^2} + 8 s_8 C_8^{ij}\frac{r^6}{(r^8+f^8)^2}\right]\mathbf{r}_{ij}
 $$
 
-コードは `f2 = s6*c6*3*r^4*damp_6^2 + s8*c8*4*r^6*damp_8^2`、`f12 = r12 * f2`、力 `+= 2 f12` と書きます [D3:236-237, 708-711, 1245-1248]。順序付きペアが 2 回数えられるのではなく、上式の係数 6, 8 を 3, 4 の 2 倍として力に掛けています（導出は A1.2 節）。
+コードは `f2 = s6*c6*3*r^4*damp_6^2 + s8*c8*4*r^6*damp_8^2`、`f12 = r12 * f2`、力 `+= 2 f12` と書きます [D3:271-272（`d3_pair`、BJ の枝）、704-707, 1243-1246]。順序付きペアが 2 回数えられるのではなく、上式の係数 6, 8 を 3, 4 の 2 倍として力に掛けています（導出は A1.2 節）。
 
 **間接項（`extra`）**：まず各原子で
 
@@ -140,19 +154,19 @@ $$
 D_i = \sum_{j} \frac{\partial C_6^{ij}}{\partial \mathrm{CN}_i}\left[s_6\,\frac{1}{r^6+f^6} + s_8\,\frac{C_8^{ij}}{C_6^{ij}}\,\frac{1}{r^8+f^8}\right] = -\frac{\partial E}{\partial \mathrm{CN}_i}
 $$
 
-をメインのカーネルが蓄積します（`dc6_sum + dc8_sum` [D3:721-722, 1258-1259]）。そのうえで
+をメインのカーネルが蓄積します（`dc6_sum + dc8_sum` [D3:717-718, 1256-1257]）。そのうえで
 
 $$
 \mathbf{F}_i^{\mathrm{extra}} = \sum_{j:\,r_{ij}<r_{c,\mathrm{cn}}} k_{12}\,(D_i + D_j)\,\mathbf{r}_{ij},
 \qquad k_{12} = \frac{16\,(R_i + R_j)\,e}{(1+e)^2\, r^3}
 $$
 
-です [D3:833-841（小箱）、1402-1412（大箱）]。$\mathbf{F}_i^{\mathrm{extra}}$ には、近傍の $D_j$ すべてが必要です（全原子の $D$ が確定してから計算する）。そのため、`extra` カーネルはメインのカーネルの後に別に走ります。この項は、配位数の計算に使うリスト（`rc_cn` 以内、コード内部の `angular` リスト）を回し、メインのカーネル（`rc_pot` 以内の `radial` リスト）とは別のループです。コード中の `// not 8.0f` [D3:835, 1403] は、係数 16（$= k_1$）が 8 ではないことを注記したものです。
+です [D3:829-837（小箱）、1400-1410（大箱）]。$\mathbf{F}_i^{\mathrm{extra}}$ には、近傍の $D_j$ すべてが必要です（全原子の $D$ が確定してから計算する）。そのため、`extra` カーネルはメインのカーネルの後に別に走ります。この項は、配位数の計算に使うリスト（`rc_cn` 以内、コード内部の `angular` リスト）を回し、メインのカーネル（`rc_pot` 以内の `radial` リスト）とは別のループです。コード中の `// not 8.0f` [D3:831, 1401] は、係数 16（$= k_1$）が 8 ではないことを注記したものです。
 
 **ビリアル**：
 
-- 直接項：$-r_{12,a}f_{12,b}$（コードは `+= r12 * f21` の等価な形で、符号規約が異なる） [D3:712-720, 1249-1257]。ペアのビリアル $-\mathbf{r}\otimes\mathbf{F}_i$ を両原子に半分ずつ割り当てた形です。
-- 間接項：$-r_{12,a}r_{12,b}k_{12}D_j$（コードは `+= r12 * f21` の等価な形で、符号規約が異なる） [D3:838-851, 1405-1421]。**原子ごとの割り当ては非対称**で、原子 $i$ には相手の $D_j$ だけが入り、自分の $D_i$ は相手側の原子に入ります。両原子を足せば $-\mathbf{r}\otimes\mathbf{r}\,k_{12}(D_i+D_j)$ で、ペアの $-\mathbf{r}\otimes\mathbf{F}^{\mathrm{extra}}_{\text{pair}}$ に等しいので、**全ビリアルは正しい**一方、原子ごとのビリアル（原子ごとの出力を使う解析）の割り当ては非対称です（コードのコメント「kept per atom as before」[D3:779-781]）。
+- 直接項：$-r_{12,a}f_{12,b}$（コードは `+= r12 * f21` の等価な形で、符号規約が異なる） [D3:708-716, 1247-1255]。ペアのビリアル $-\mathbf{r}\otimes\mathbf{F}_i$ を両原子に半分ずつ割り当てた形です。
+- 間接項：$-r_{12,a}r_{12,b}k_{12}D_j$（コードは `+= r12 * f21` の等価な形で、符号規約が異なる） [D3:834-847, 1403-1419]。**原子ごとの割り当ては非対称**で、原子 $i$ には相手の $D_j$ だけが入り、自分の $D_i$ は相手側の原子に入ります。両原子を足せば $-\mathbf{r}\otimes\mathbf{r}\,k_{12}(D_i+D_j)$ で、ペアの $-\mathbf{r}\otimes\mathbf{F}^{\mathrm{extra}}_{\text{pair}}$ に等しいので、**全ビリアルは正しい**一方、原子ごとのビリアル（原子ごとの出力を使う解析）の割り当ては非対称です（コードのコメント「kept per atom as before」[D3:775-777]）。
 
 これらの式が、エネルギーの有限差分（力）とひずみ微分（ビリアル）に一致することを A1.7 節のスクリプトで確認しました。
 
@@ -223,7 +237,7 @@ $$
 | `Bohr`（Å/bohr） | 0.5291772575069165（`float` マクロ） | P3:22 | CODATA 2018 の 0.529177210903 に対し相対 +8.8e-8（導出値） |
 | `Bohr2` | 0.280028569862541 | P3:23 | |
 | `HartreeBohr6`（eV Å$^6$ / ($E_h\,a_0^6$)） | 0.597527426643772 | P3:24 | 27.2113957 eV × Bohr$^6$（作成者の割り算による推定）。定義の出典はコードに無い |
-| $k_1$（配位数）, $k_3$（重み） | 16, 4 | D3:278, 1085 / D3:71 | コードに固定 |
+| $k_1$（配位数）, $k_3$（重み） | 16, 4 | D3:300, 1081 / D3:87 | コードに固定 |
 | 参照 C6 の単位 | Hartree bohr$^6$ | P3:104- | 単位コメントは無く、`HartreeBohr6` の変換から推定 |
 | D2 の $d$ | 20 | D2:68 | |
 | D2 の換算（表の生成時） | 27.21138505 eV/$E_h$, 2625.4999 kJ/mol/$E_h$, 0.52917726 Å/bohr | `tests_pytest/fixtures/dftd2/generate_params.py` | |

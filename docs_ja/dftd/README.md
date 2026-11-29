@@ -1,34 +1,36 @@
 # GPUMD 向け DFT-D3 / DFT-D2 分散力補正 日本語マニュアル
 
-本マニュアルは、GPUMD フォーク（mkatouda/GPUMD）で実装・最適化した **DFT-D3（BJ ダンピングとゼロダンピング D3(0)）** と **DFT-D2**（Grimme 2006 の表と、Quantum ESPRESSO 7.2 の `dftd3_version = 2` の表）の分散力補正（`dftd3` / `dftd2` キーワード）について、利用者と開発者の両方に向けて日本語でまとめたものです。フォーク固有の資料であり、upstream（brucefan1983/GPUMD）の公式マニュアルではありません。数値や主張は `specs/`（要求仕様 DR-001〜DR-004、ADR-0002〜0005、検証記録 VER-xxxx、upstream 課題 UPSTREAM-xxxx）と `doc/gpumd/input_parameters/dftd3.rst`・`dftd2.rst`、およびソースコードの読解に基づいています。出典は各所の角括弧に示します。
+本マニュアルは、GPUMD フォーク（mkatouda/GPUMD）で実装・最適化した **DFT-D3（BJ ダンピングとゼロダンピング D3(0)）** と **DFT-D2**（Grimme 2006 の表と、Quantum ESPRESSO 7.2 の `dftd3_version = 2` の表）の分散力補正（`dftd3` / `dftd2` キーワード）について、利用者と開発者の両方に向けて日本語でまとめたものです。フォーク固有の資料であり、upstream（brucefan1983/GPUMD）の公式マニュアルではありません。数値や主張は `specs/`（要求仕様 DR-001〜DR-004、ADR-0002〜0005・0008・0009、検証記録 VER-xxxx、upstream 課題 UPSTREAM-xxxx）と `doc/gpumd/input_parameters/dftd3.rst`・`dftd2.rst`、およびソースコードの読解に基づいています。出典は各所の角括弧に示します。
 
 ## 版情報
 
 | 項目 | 内容 |
 |---|---|
-| 対象ブランチ | フォークの `develop` ブランチ。本改訂時点（2026-11-07）の対象 HEAD は `90bff065`（upstream/master `aa63ffdd` をマージし、VER-0027 でパス・ビルド・テストを確認した状態。マージ前の `develop` は `aba6b28b`、DR-004 R3 のマージ）。対象とする要求は DR-001〜DR-004（D3 の高速化、D2、D3(0) ゼロダンピング、D2 の QE 互換テーブルと単純打ち切りと高速化）。初版（2026-11-04）の HEAD は `8fe8ab99`（D3 コードの最終コミットは `0c353281`、その後 upstream/master `ddc6e2d2` をマージ済み、検証は VER-0022） |
+| 対象ブランチ | フォークの `develop` ブランチ。本改訂時点（2026-11-29）の対象 HEAD は `abce7d8d`（upstream/master `a0555f0d`（D3(0) の PR #1935 を含む）をマージし、VER-0042 でビルド・テスト・回帰を確認した状態。マージ前の `develop` は `0f211a1d`）。前回の改訂（2026-11-07）の対象 HEAD は `90bff065`（upstream/master `aa63ffdd` のマージ、VER-0027）。対象とする要求は DR-001〜DR-004（D3 の高速化、D2、D3(0) ゼロダンピング、D2 の QE 互換テーブルと単純打ち切りと高速化）。初版（2026-11-04）の HEAD は `8fe8ab99`（D3 コードの最終コミットは `0c353281`、その後 upstream/master `ddc6e2d2` をマージ済み、検証は VER-0022） |
 | 動作確認環境 | NVIDIA RTX A6000（sm_86）、CUDA 12.3（`/usr/local/cuda`）[VER-0018, VER-0020 ヘッダ] |
 | ビルド | `cd src && make CUDA_ARCH="-arch=sm_86" -j4` |
 | 未検証の環境 | HIP（AMD/ROCm）ビルド、sm_60 未満、RTX A6000 以外の GPU、CUDA 12.3 以外 [DR-001 AC-5 注記, VER-0019] |
-| 作成日 | 初版 2026-11-04、改訂 2026-11-07、追補 2026-11-11（DR-006） |
+| 作成日 | 初版 2026-11-04、改訂 2026-11-07、追補 2026-11-11（DR-006）、改訂 2026-11-29（upstream の D3(0) のマージ、ADR-0009） |
+| 2026-11-29 の改訂 | upstream の D3(0)（PR #1935）のマージ（ADR-0009、VER-0042）に合わせて更新。(1) フォーク固有だった「小箱のゼロダンピングの CN を倍精度にする」実装は**削除**され、ゼロダンピングは BJ と同じ単精度の CN カーネルを使う（05 章 5.1.4 節に、削除された過去の設計として、測定した動機とともに残した）。(2) `DFTD3::parse_damping` と `d3_damped_pair` は無くなり、`d3_pair<zero_damping>`、`d3_zero_pair`、`template <int num_sub, bool zero_damping>` の力カーネル、`DFTD3::initialize` での検証に変わった。エラーの文言は `dftd3 damping must be bj or zero.`、`dftd3 zero damping does not support the functional <name>.` など（01 章 1.6 節）。(3) `pbe:graphite` のゼロダンピングのビリアルは simple-dftd3 に対して DR-001 AC-1 の上限の約 1.07〜1.12 倍（約 2×10⁻⁶ 相対）で、承認済みの例外（テストの上限 1.5×10⁻⁵ eV）。他のゼロダンピングのケースは VER-0042 の範囲（06 章 6.10.10 節）。(4) **マージ後のカーネルの速度は未測定**（upstream の PR #1935 の測定は zero が BJ より小箱 +6.5 %、大箱 +14〜24 %）。マージ前の倍精度 CN の測定値は「マージ前の測定（倍精度 CN）」と明記して残した。(5) 2026-11-18 の ADR-0008（C6 の重みを原子ごとに正規化。VER-0038）が前版に反映されていなかったため、02 章 2.4 節、05 章 5.4 節、A1.5 節、01 章 1.10 節、06 章を合わせて更新した。(6) 全章の `D3:n`、`nep.cu:n`、`nep_charge.cu:n`、`run.cu:n`、`force.cu:n`、`neighbor.cu:n`、`DZ:n`、`D3h:n` などの行番号の引用を、`abce7d8d` の作業ツリーで引き直した。(7) 04 章 4.7 節の upstream との差分、回帰ケースの場所（`tests_regression/gpumd/manifest.json`）、テストの一覧を更新した |
 | 2026-11-11 の追補 | DR-006（小箱 ↔ 大箱の経路遷移での異常終了の修正、`b90c2920`）を 01 章 1.10 節の注意 6、04 章（大箱経路の確保、テスト一覧）、05 章 5.9 節の限界 6、06 章 6.7・6.9・6.13 節、A3 に反映。`dftd3.cu` に 2 行を挿入したため、`D3:n` の行番号の引用のうち 1708 行以降を **`b90c2920` 基準で +2 ずらして**更新（01・02・04・05 章。06 章の新しい 6.13 節に行番号の引用は 1 か所）。対象 HEAD は `e6e5ca37`（D3/D2 のコードは `b90c2920` 以降変更なし）。検証は VER-0030 |
-| 本改訂で追加した検証記録 | VER-0030（DR-006：経路遷移での異常終了の修正。2026-11-11 の追補）、VER-0023（D3(0) のパラメータの出典）、VER-0024（D3(0) の Phase 4 検証）、VER-0025（QE `dftd3_version = 2` のパラメータの出典）、VER-0026（`dftd2` の `table qe` / `trunc plain` の検証と R3 高速化）、VER-0027（upstream/master `aa63ffdd` のマージ：パス、ビルド、テスト） |
-| ソースのパス表記 | 全章のソースファイルのパスを、upstream の再構成（サブフォルダ化）**後**の現在の配置に揃えました。D3 は `src/force/dftd3/`（`dftd3.cu`、`dftd3.cuh`、`dftd3para.cuh`、`dftd3zero_table.cuh`）、NEP 系は `src/force/nep/nep.cu`、`src/force/nep_charge/nep_charge.cu`、`src/force/nep_charge_vdw/nep_charge_vdw.cu`、`src/force/nep/nep_multigpu.cu`、フォーク固有の D2 は `src/force/` 直下（`dftd2.cu`、`dftd2.cuh`、`dftd2para.cuh`、`dftd2qe_table.cuh`）。**01・02・04・05 章と付録 A1・A2 の行番号の引用（`D3:n`、`D2:n`、`run.cu:n` など）は `develop` `7c15e99c`（ソースは `90bff065` と同一）で 2026-11-07 に再導出済み**です（`dftd3.cu` の 1708 行以降の `D3:n` は、DR-006 の 2 行挿入に合わせ、2026-11-11 に +2 ずらしました。`src/force/dftd3/dftd3.cu` の他の部分、`dftd2.cu`、`dftd3para.cuh` は変わっていません）。00、03、06、A3 章には現行ソースの行番号の引用はありません（06 章の `nep.cu:908` は当時の行番号と明記した履歴上の記述）。ソースを変更すると行番号はずれるので、関数名でも探せるようにしてください。履歴上の記述（VER 記録の引用、「当時のパス」と明記したもの）は当時のパスのままです |
+| 本改訂（2026-11-29）で追加した記録 | ADR-0008（C6 の重みの正規化）と VER-0038、ADR-0009（upstream の D3(0) の採用）と VER-0042、DR-003 の 2026-11-29 の改訂注記 |
+| 前回までに追加した検証記録 | VER-0030（DR-006：経路遷移での異常終了の修正。2026-11-11 の追補）、VER-0023（D3(0) のパラメータの出典）、VER-0024（D3(0) の Phase 4 検証）、VER-0025（QE `dftd3_version = 2` のパラメータの出典）、VER-0026（`dftd2` の `table qe` / `trunc plain` の検証と R3 高速化）、VER-0027（upstream/master `aa63ffdd` のマージ：パス、ビルド、テスト） |
+| ソースのパス表記 | 全章のソースファイルのパスを、upstream の再構成（サブフォルダ化）**後**の現在の配置に揃えました。D3 は `src/force/dftd3/`（`dftd3.cu`、`dftd3.cuh`、`dftd3para.cuh`、`dftd3zero_table.cuh`）、NEP 系は `src/force/nep/nep.cu`、`src/force/nep_charge/nep_charge.cu`、`src/force/nep_charge_vdw/nep_charge_vdw.cu`、`src/force/nep/nep_multigpu.cu`、フォーク固有の D2 は `src/force/` 直下（`dftd2.cu`、`dftd2.cuh`、`dftd2para.cuh`、`dftd2qe_table.cuh`）。**01・02・04・05 章と付録 A1・A2 の行番号の引用（`D3:n`、`D2:n`、`run.cu:n` など）は、`develop` `abce7d8d` の作業ツリーで 2026-11-29 に再導出済み**です（`dftd2.cu`、`dftd2.cuh`、`dftd3para.cuh`、`dftd2qe_table.cuh` は前回の改訂から変わっていないため、`D2:n`、`P3:n`、`QT:n` の値は同じです。`D3:n`、`D3h:n`、`DZ:n`、`nep.cu:n`、`nep_charge.cu:n`、`run.cu:n`、`force.cu:n`、`neighbor.cu:n`、`box.cu:n` などは引き直しました）。履歴上の行番号（修正前のコミット当時のものと明記したもの、master の `dftd3.cu:n`）は当時のままです。00、03、06、A3 章には現行ソースの行番号の引用はありません（06 章の `nep.cu:908` は当時の行番号と明記した履歴上の記述。06 章 6.13.1 節に `D3:n` の引用が 1 か所あり、再導出済み）。ソースを変更すると行番号はずれるので、関数名でも探せるようにしてください。履歴上の記述（VER 記録の引用、「当時のパス」と明記したもの）は当時のパスのままです |
 
 ## 目次
 
 | 章 | ファイル | 内容 | 備考 |
 |---|---|---|---|
 | 0 | [00_introduction.md](00_introduction.md) | 位置づけ、D2/D3（BJ/ゼロ）の使い分け、環境、読み方 | 完成（D3(0)・QE 型 D2 を追記済み） |
-| 1 | [01_usage.md](01_usage.md) | 入力構文、全引数、制限、エラーメッセージ、入力例、注意事項 | 完成（D3(0)・`table`/`trunc` を追記済み。行番号は `7c15e99c` で再導出。注意 6 を DR-006 の修正に更新） |
-| 2 | [02_theory.md](02_theory.md) | 理論（実装されている式） | 完成（D3(0) の式は 2.2 節に追記。行番号は `7c15e99c` で再導出） |
-| 3 | [03_benchmark.md](03_benchmark.md) | 計算コスト・ベンチマーク | 完成（D3(0) のコストと R3 後の D2 を追記済み） |
-| 4 | [04_source_structure.md](04_source_structure.md) | ソースコード構成 | 完成（`90bff065`。サブフォルダ再構成後のパス、D3(0)・D2 QE のファイル、テスト、行番号を再導出） |
-| 5 | [05_implementation.md](05_implementation.md) | 実装技法（最適化の詳細） | 完成（`90bff065`。D3(0) の減衰ヘルパーと倍精度 CN（5.1.3〜5.1.6）、D2 の QE 互換の表と補償付き float 累算（5.6.5〜5.6.6）、精度の余裕の表、既知の限界を追記。行番号を再導出） |
-| 6 | [06_verification.md](06_verification.md) | 検証（精度、エネルギー保存、回帰、受入基準） | 完成（DR-003・DR-004 の節を追記済み。6.13 節に DR-006 を追記） |
-| A1 | [A1_derivation_d3.md](A1_derivation_d3.md) | 付録：D3(BJ) と D3(0) の式の導出 | 完成（D3(0) の導出を A1.9 節に追記。行番号は `7c15e99c` で再導出） |
-| A2 | [A2_derivation_d2.md](A2_derivation_d2.md) | 付録：D2（QE 型を含む）の式の導出 | 完成（QE 型 D2、単純打ち切り、補償付き累算を A2.8〜A2.9 節に追記。行番号は `7c15e99c` で再導出） |
-| A3 | [A3_reproduce.md](A3_reproduce.md) | 付録：検証・測定の再現手順 | 完成（新規テスト、スクリプト、出典、履歴を追記済み） |
+| 1 | [01_usage.md](01_usage.md) | 入力構文、全引数、制限、エラーメッセージ、入力例、注意事項 | 完成（D3(0)・`table`/`trunc` を追記済み。行番号は `abce7d8d` で再導出。エラー文言、qNEP の注記、注意 1（ADR-0008 で修正済み）を 2026-11-29 に更新） |
+| 2 | [02_theory.md](02_theory.md) | 理論（実装されている式） | 完成（D3(0) の式は 2.2 節に追記。2.4 節を ADR-0008 の正規化に更新。行番号は `abce7d8d` で再導出） |
+| 3 | [03_benchmark.md](03_benchmark.md) | 計算コスト・ベンチマーク | 完成（D3(0) のコストと R3 後の D2 を追記済み。3.3.4 節の D3(0) の値はマージ前の測定（倍精度 CN）で、マージ後は未測定と明記） |
+| 4 | [04_source_structure.md](04_source_structure.md) | ソースコード構成 | 完成（`abce7d8d`。サブフォルダ再構成後のパス、D3(0)・D2 QE のファイル、テスト、行番号を再導出。2026-11-29 に ADR-0009 の構造（`d3_pair`、`parse_damping` 削除、upstream との差分）へ更新） |
+| 5 | [05_implementation.md](05_implementation.md) | 実装技法（最適化の詳細） | 完成（`abce7d8d`。5.1.3〜5.1.6 を ADR-0009 の後の構造に書き直し：倍精度 CN は削除された過去の設計として 5.1.4 節に記録。5.4 節を ADR-0008 の正規化に更新。D2 の QE 互換の表と補償付き float 累算（5.6.5〜5.6.6）、精度の余裕の表、既知の限界。行番号を再導出） |
+| 6 | [06_verification.md](06_verification.md) | 検証（精度、エネルギー保存、回帰、受入基準） | 完成（DR-003・DR-004 の節を追記済み。6.13 節に DR-006 を追記。6.10.10 節に ADR-0009 後の再検証（VER-0042）を追加。6.10.2〜6.10.7 はマージ前の測定（倍精度 CN）と明記） |
+| A1 | [A1_derivation_d3.md](A1_derivation_d3.md) | 付録：D3(BJ) と D3(0) の式の導出 | 完成（D3(0) の導出を A1.9 節に追記。A1.5 節に ADR-0008 の後の形を追加。行番号は `abce7d8d` で再導出） |
+| A2 | [A2_derivation_d2.md](A2_derivation_d2.md) | 付録：D2（QE 型を含む）の式の導出 | 完成（QE 型 D2、単純打ち切り、補償付き累算を A2.8〜A2.9 節に追記。行番号は `7c15e99c` で再導出。`dftd2.cu`、`dftd2.cuh`、`dftd2qe_table.cuh` は `abce7d8d` まで変更がなく、行番号は有効） |
+| A3 | [A3_reproduce.md](A3_reproduce.md) | 付録：検証・測定の再現手順 | 完成（新規テスト、スクリプト、出典、履歴を追記済み。2026-11-29 に ADR-0008、ADR-0009 のテストと履歴、回帰ケースの場所を更新） |
 
 ## 読者別の読み方
 

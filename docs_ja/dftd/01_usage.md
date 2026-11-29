@@ -1,6 +1,6 @@
 # 第1章 使い方
 
-本章では `run.in` の `dftd3` と `dftd2` キーワードの書き方、全引数、制限、メッセージ、入力例、注意事項を説明します。出典の記号：`D3` = `src/force/dftd3/dftd3.cu`、`D2` = `src/force/dftd2.cu`、`run.cu` = `src/main_gpumd/run.cu`（行番号は `develop` `7c15e99c` の内容を 2026-11-07 に読み直して再導出したもの。upstream の再構成（VER-0027）より前は、D3 のファイルは `src/force/` 直下にあった。コード読解で確認したもので、メッセージの文言は grep で確認済み）。
+本章では `run.in` の `dftd3` と `dftd2` キーワードの書き方、全引数、制限、メッセージ、入力例、注意事項を説明します。出典の記号：`D3` = `src/force/dftd3/dftd3.cu`、`D2` = `src/force/dftd2.cu`、`run.cu` = `src/main_gpumd/run.cu`（行番号は `develop` `abce7d8d`（upstream/master `a0555f0d` のマージ後）の内容から 2026-11-29 に再導出したもの。upstream の再構成（VER-0027）より前は、D3 のファイルは `src/force/` 直下にあった。コード読解で確認したもので、メッセージの文言は grep で確認済み）。
 
 ## 1.1 構文
 
@@ -20,7 +20,7 @@ dftd2 <s6> [<cutoff>] [table grimme2006|qe] [trunc sf|plain]
 | `coordination_number_cutoff`（`rc_cn`） | 配位数を数えるカットオフ半径 | Å | なし（必須） | コード内部では `rc_angular` |
 | `damping`（任意） | ダンピング関数：`bj`（Becke-Johnson）または `zero`（ゼロダンピング、D3(0)） | なし | `bj` | 小文字のみ（大文字小文字を区別する）。それ以外の値、または 6 トークン以上は入力エラーで、メッセージに有効値を示す（DR-003、ADR-0003） |
 
-- トークン数は 4（BJ、既定）または 5（5 番目が `zero` か `bj`）でなければなりません（`dftd3` を含む）。4 未満は `dftd3 must have 3 parameters ...`、5 番目が不正または 6 以上はエラーです [`DFTD3::parse_damping`、`nep.cu`、`nep_charge.cu` から呼ばれる]。起動時の出力に `damping = bj` または `damping = zero (D3(0))` の行が加わります（既存の行の文言と順序は変わりません）。
+- トークン数は 4（BJ、既定）または 5（5 番目が `zero` か `bj`）でなければなりません（`dftd3` を含む）。4 でも 5 でもなければ `dftd3 must have 3 parameters and an optional damping (bj or zero).`、5 番目が `zero`・`bj` 以外なら `dftd3 damping must be bj or zero.` のエラーです [トークン数は `NEP::initialize_dftd3`（`nep.cu:64-66`）と `NEP_Charge::initialize_dftd3`（`nep_charge.cu:162-164`）、damping の文字列は `DFTD3::initialize`（`D3:1943-1945`）。前版の `DFTD3::parse_damping` は ADR-0009 で削除]。この検査は qNEP の電荷モデル（`NEP_Charge`）でも同じで、5 番目のトークンは受理されます（コード読解のみ。ADR-0009 の Decision 4 は 2026-11-30 に訂正済み）。起動時の出力に、`zero` のときだけ `damping = zero (D3(0))` の行が加わります（`bj` の出力は従来と同一で、`damping` の行はありません。`test_header_names_the_damping`、`D3:2033-2035`）。
 - 二つのカットオフの値域は**コードで検査されません**（負値、0、`rc_cn` > `rc_pot` も黙って受理されます。1.10 節の注意 3）。
 - `functional` は、NEP の訓練データを作った汎関数に合わせます [dftd3.rst]。
 
@@ -45,7 +45,7 @@ dftd2 <s6> [<cutoff>] [table grimme2006|qe] [trunc sf|plain]
 
 ## 1.2 対応する汎関数（`dftd3`）
 
-以下は BJ ダンピング（既定）の名前です。ゼロダンピングの対応汎関数は本節の末尾に示します。コード（`D3:1947-2000`、`set_para`）に登録されている 54 個の名前を次に示します（`lcwpbe` と `lc-wpbe08` は同一パラメータなので、パラメータセットとしては 53 種類）。綴りは**そのまま**入力してください。ハイフンやアンダースコアの正規化はありません（`hse-hjs`、`lc-wpbe08`、`dsd-pbep86` にはハイフンが含まれ、`b97d`、`camb3lyp`、`mn12sx` には含まれません）。
+以下は BJ ダンピング（既定）の名前です。ゼロダンピングの対応汎関数は本節の末尾に示します。コード（`D3:1966-2019`、`set_para`）に登録されている 54 個の名前を次に示します（`lcwpbe` と `lc-wpbe08` は同一パラメータなので、パラメータセットとしては 53 種類）。綴りは**そのまま**入力してください。ハイフンやアンダースコアの正規化はありません（`hse-hjs`、`lc-wpbe08`、`dsd-pbep86` にはハイフンが含まれ、`b97d`、`camb3lyp`、`mn12sx` には含まれません）。
 
 | | | | | | |
 |---|---|---|---|---|---|
@@ -59,7 +59,7 @@ dftd2 <s6> [<cutoff>] [table grimme2006|qe] [trunc sf|plain]
 | rpw86pbe | scan | sogga11x | ssb | tpss | tpss0 |
 | tpssh | b2kplyp | dsd-pbep86 | b97m | wb97x | wb97m |
 
-- 各名前の（s6, a1, s8, a2）の値はコードの `set_para` 呼び出しにあります。起動時に、選ばれた値が標準出力に表示されます（1.5 節）。例えば `pbe` は s6 = 1、a1 = 0.4289、s8 = 0.7875、a2 = 4.4407 Bohr です [`D3:1976`。この値は VER-0001 でも使われている]。
+- 各名前の（s6, a1, s8, a2）の値はコードの `set_para` 呼び出しにあります。起動時に、選ばれた値が標準出力に表示されます（1.5 節）。例えば `pbe` は s6 = 1、a1 = 0.4289、s8 = 0.7875、a2 = 4.4407 Bohr です [`D3:1995`。この値は VER-0001 でも使われている]。
 - **注意**：パラメータ表と C6 参照表（`dftd3para.cuh`）の出典（どの版の表か）は、コードにもフォーク内の仕様書にも記載がありません [UPSTREAM-0002 G]。`dftd3.rst` は Bonn 大学の BJ 汎関数一覧へのリンクのみを示し、名前を列挙していません。コードの 54 個の名前の一部がその一覧に無い可能性がありますが、確認していません。
 - 上記以外の名前を指定すると、次のメッセージで停止します（1.6 節）。
 
@@ -84,13 +84,13 @@ dftd2 <s6> [<cutoff>] [table grimme2006|qe] [trunc sf|plain]
 
 | `potential` キーワード | `dftd3` | `dftd2` |
 |---|---|---|
-| `nep4`、`nep4_zbl`、`nep4_temperature`、`nep4_zbl_temperature`（GPU 1 枚） | 可 | 可 |
-| `nep4_charge1/2/3`、`nep4_zbl_charge1/2/3` | 可 | 可 |
+| `nep`、`nep_temperature`（GPU 1 枚。`force.cu:135`。upstream の名称変更で、前版にあった `nep4*` 系の名前は `nep` に統合された。コード読解のみ） | 可 | 可 |
+| `qnep1`、`qnep2`、`qnep3`（`force.cu:130-134`。前版の `nep4_charge*` に相当。コード読解のみ。qNEP の電荷モデルでも `dftd3 ... zero` の 5 番目のトークンは受理される（4 章 4.2 節）） | 可 | 可 |
 | `nep_vdw`、`qnep3_vdw` | エラー | 可（二重計上はユーザーの責任） |
 | NEP を GPU 複数枚で使う場合（`NEP_MULTIGPU`） | エラー | エラー |
 | 上記以外（`tersoff`、`eam`、`lj`、`nep_ilp` など） | **黙って無視される**（エラーなし） | エラー |
 
-[出典: `src/force/force.cu:118-166`、`src/force/nep/nep.cu`、`src/force/nep_charge/nep_charge.cu`、`src/force/nep_charge_vdw/nep_charge_vdw.cu`、`src/force/nep/nep_multigpu.cu`、`src/main_gpumd/run.cu:501-507`]
+[出典: `src/force/force.cu:120-159`、`src/force/nep/nep.cu`、`src/force/nep_charge/nep_charge.cu`、`src/force/nep_charge_vdw/nep_charge_vdw.cu`、`src/force/nep/nep_multigpu.cu`、`src/main_gpumd/run.cu:496-502`]
 
 `dftd3` が NEP 以外で黙って無視される点は、`dftd3.rst` にも「他のポテンシャルでは効果がない」と記載されています。`dftd2` はエラーになる点と非対称です（1.10 節の注意 1）。
 
@@ -114,13 +114,13 @@ D2 の C6, R0 表は dftd3-lib（`prg/extras.f90`、`loadoldpar`、コミット 
 
 次の環境変数は、スレッド配分などを強制してテストするためのものです。コード中で「ユーザー向けには意図的に非公開」と記されており、**通常の計算では設定しないでください**（挙動の保証はありません）。
 
-`GPUMD_DFTD3_LARGE_BOX_NUM_SUB`、`GPUMD_DFTD3_SMALL_BOX_NUM_SUB`、`GPUMD_DFTD3_LARGE_BOX_LIST_CAPACITY`、`GPUMD_DFTD2_TARGET_THREADS`（pytest 専用で `gpumd` が読まないもの：`DFTD2_TEST_GPUMD`）[`D3:577-596, 922-937, 971-985`、`D2:791-801`]。設定すると起動時や各ステップにデバッグ行が出力されます。
+`GPUMD_DFTD3_LARGE_BOX_NUM_SUB`、`GPUMD_DFTD3_SMALL_BOX_NUM_SUB`、`GPUMD_DFTD3_LARGE_BOX_LIST_CAPACITY`、`GPUMD_DFTD2_TARGET_THREADS`（pytest 専用で `gpumd` が読まないもの：`DFTD2_TEST_GPUMD`）[`D3:572-591, 918-933, 967-981`、`D2:791-801`]。設定すると起動時や各ステップにデバッグ行が出力されます。
 
 ## 1.5 起動時に表示されるメッセージ
 
 標準出力に次が出ます（`potential` 行を読んでポテンシャルを構築する時点で表示されます。コード読解のみ、表示順は未確認）。
 
-D3（`D3:2010-2027`）：
+D3（`D3:2028-2045`）：
 
 ```
     Add DFT-D3:
@@ -155,16 +155,16 @@ Warning: the dftd2 cutoff (<値> A) is larger than 200 A; the cost grows as the 
 
 | メッセージ（原文） | 出力先 | 原因 | 対処 |
 |---|---|---|---|
-| `dftd3 must have 3 parameters (...) and an optional damping (zero or bj)` | 標準出力 | `dftd3` 行のトークン数が 4 未満 | `dftd3 <functional> <rc_pot> <rc_cn> [zero\|bj]` にする |
-| `dftd3 has too many parameters ...` / `dftd3 damping must be zero or bj (lower case), not <token>` | 標準出力 | 6 トークン以上、または 5 番目が `zero`・`bj` 以外 | 構文を確認する |
-| `The <functional> functional is not supported for DFT-D3 with zero damping.` | 標準出力 | `zero` で表に無い汎関数 | 本節の名前を使う（`bj` にしたいなら `bj` を明示） |
+| `dftd3 must have 3 parameters and an optional damping (bj or zero).` | 標準エラー | `dftd3` 行のトークン数が 4 でも 5 でもない（`nep.cu:64-66`、`nep_charge.cu:162-164`。ADR-0009 の後は、少なすぎる場合と多すぎる場合で同じ文言） | `dftd3 <functional> <rc_pot> <rc_cn> [zero\|bj]` にする |
+| `dftd3 damping must be bj or zero.` | 標準エラー | 5 番目が `zero`・`bj` 以外（大文字小文字を区別する。`D3:1943-1945`） | 小文字の `bj` か `zero` にする |
+| `dftd3 zero damping does not support the functional <functional>.`（汎関数名は小文字で表示） | 標準エラー | `zero` で表に無い汎関数（`D3:1961-1964`） | 1.2 節の `zero` の名前を使う（`bj` にしたいなら `bj` を明示） |
 | `dftd3 with zero damping has no parameters for element(s): <元素 (Z=n)> ...` | 標準エラー | `zero` で構造に Z >= 87 の原子種がある（最初の力評価時） | 該当元素を含まない構造にするか `bj` を使う |
 | `The <functional> functional is not supported for DFT-D3 with BJ damping.`（汎関数名は小文字で表示） | 標準出力 | 未対応の汎関数名 | 1.2 節の名前を使う。綴り（ハイフンの有無）を確認 |
 | `DFTD3 only supports NEP models.` | 標準エラー | 最初の `potential` ファイルの 1 行目が `nep` で始まらない | NEP のファイルを最初の `potential` に指定する |
 | `Cannot open potential file.` | 標準エラー | D3 側でポテンシャルファイルを開けない | パスを確認する |
 | `The first line of the NEP model file should have <n> atom symbols.` | 標準出力 | NEP ファイル 1 行目のトークン数が不正 | モデルファイルが壊れていないか確認する |
 | `DFTD3 only supports elements from H to Pu.` | 標準出力 | 原子番号が範囲外 | **注意**：未知の元素記号では確実には出ない（1.10 節の注意 4） |
-| `Error:` `    The box has` `        a thickness < 2.5 radial cutoffs in a periodic direction.` `        and a thickness > 10 radial cutoffs in another direction.` `    Please increase the periodic direction(s).`（実際は複数行） | 標準出力 | 小箱経路（周期方向のどれかの厚さが 2.5 `rc_pot` 以下）で、かつ三つの厚さのうちどれかが 10 `rc_pot` を超える | 薄い周期方向を広げる、または `rc_pot` を小さくする。コードは非周期方向も含めて判定する（`dftd3.rst` の記述より少し広い）[`D3:312-341`] |
+| `Error:` `    The box has` `        a thickness < 2.5 radial cutoffs in a periodic direction.` `        and a thickness > 10 radial cutoffs in another direction.` `    Please increase the periodic direction(s).`（実際は複数行） | 標準出力 | 小箱経路（周期方向のどれかの厚さが 2.5 `rc_pot` 以下）で、かつ三つの厚さのうちどれかが 10 `rc_pot` を超える | 薄い周期方向を広げる、または `rc_pot` を小さくする。コードは非周期方向も含めて判定する（`dftd3.rst` の記述より少し広い）[`D3:307-336`] |
 | `Invalid number of threads per atom in DFT-D3.` | 標準エラー | 内部エラー（大箱経路のスレッド配分が不正）。環境変数の誤設定は無視される設計だが、通常は出ない | 通常の入力では出ないはずです。出たら報告してください |
 | `dftd3 can only appear once.` | 標準エラー | `dftd3` が 2 回以上 | 1 行にする |
 | `dftd3 and dftd2 cannot be used together; use only one of them.` | 標準エラー | `dftd3` と `dftd2` を併用（`dftd3` が `dftd2` の後） | どちらか一つにする |
@@ -242,7 +242,7 @@ cp -r examples/gpumd_dftd3 /tmp/gpumd_dftd3 && cd /tmp/gpumd_dftd3
 ## 1.8 出力の見方
 
 - 補正のエネルギー・力・ビリアルは、NEP の値に**直接加算**されます。`thermo.out` のポテンシャルエネルギー、`dump_xyz` の力、ビリアルから求める圧力に反映されます。補正を単独で出力する機能はありません。
-- 原子ごとのエネルギー（`potential_per_atom`）には、各原子対のエネルギーの半分が両原子に配分されます [コード: `D3:235, 707, 1244`、`D2:521, 550`]。
+- 原子ごとのエネルギー（`potential_per_atom`）には、各原子対のエネルギーの半分が両原子に配分されます [コード: `D3:270`（BJ、`d3_pair`）、`D3:241`（ゼロ、`d3_zero_pair`）、`703, 1242`、`D2:521, 550`]。
 - 例題の README によれば、81 原子の水の例では、構造が緩和されていないため 100 ステップで温度が約 600〜700 K に上がり、全エネルギー（運動＋ポテンシャル、`thermo.out` の 2 列目と 3 列目）は約 0.06 eV の範囲で一定です [examples/gpumd_dftd3/README.md]。これは入力の動作確認用であり、平衡化した計算ではありません。
 - D3 の起動時表示（1.5 節）で、実際に使われた s6、s8、a1、a2 を必ず確認してください。
 
@@ -261,7 +261,7 @@ cp -r examples/gpumd_dftd3 /tmp/gpumd_dftd3 && cd /tmp/gpumd_dftd3
 
 ### 実測で確認されたもの
 
-1. **極端な配位数での D3 の C6 誤差（UPSTREAM-0001）**：C6 補間の重みを float で計算しているため、配位数がどの参照配位数からも約 4.2 以上離れると `exp(-4 diff^2)` が float でアンダーフローし、`W < 1e-30f` で「最後の参照インデックス」の C6 が使われ、C6 の配位数微分は 0 になります。simple-dftd3 は double で保持し、参照値の最大配位数のものを使います。この挙動は upstream の `master` と同一で、このフォークの最適化で入ったものではありません。例：密な H70 クラスタで simple-dftd3 とのエネルギー差 8.1 eV、力 4.4×10⁻² eV/Å、ビリアル 1.1 eV。Cu35H35 密クラスタで 7.3 eV。圧縮 Cu fcc（a = 2.2 Å）、膨張結晶、短い原子対では許容誤差内でした。水・結晶・有機物など NEP89 の典型的な系は影響を受けないとされています。ただし、H や Cu の高密度クラスタなど、極端に配位数の大きい系では D3 の結果を疑ってください [UPSTREAM-0001, VER-0017]。原因はコード読解によるもので、double 重みでの確認実験はまだ行っていません。
+1. **（修正済み、ADR-0008）極端な配位数での D3 の C6 誤差（UPSTREAM-0001）**：以前は、C6 補間の重みを float で計算していたため、配位数がどの参照配位数からも約 4.2 以上離れると `exp(-4 diff^2)` が float でアンダーフローし、`W < 1e-30f` で「最後の参照インデックス」の C6 が使われ、C6 の配位数微分は 0 になりました。例：密な H70 クラスタで simple-dftd3 とのエネルギー差 8.1 eV、力 4.4×10⁻² eV/Å、ビリアル 1.1 eV。Cu35H35 密クラスタで 7.3 eV。2026-11-18 の ADR-0008 で、重みを原子ごとに正規化し指数をシフトする方式に変えたため、この欠陥はありません（H70、CuH70 は simple-dftd3 に対して DR-001 AC-1 の上限内、力の有限差分も合格。VER-0038）。ただし、BJ の結果は変更前のバイナリに対してビット同一ではなく、丸めの範囲（エネルギー 6×10⁻¹⁰〜2.7×10⁻⁸ 相対など）で変わります。
 2. **D2 のカットオフ収束**：重元素・高密度系（fcc Au で 30 Å のとき 10.1 meV/原子、圧力 96 MPa のずれ）[dftd2.rst, VER-0007]。
 3. **大箱経路は実行ごとのビット一致が保証されません**：セルリストの構築に整数の `atomicAdd` を使うためです（upstream でも同様）。小箱経路の D3 は実行ごとにビット一致するようになり [VER-0013, VER-0014, VER-0015]、D2 も同一 GPU・同一バイナリでビット一致します [VER-0007, VER-0009]。大箱経路の非再現性は VER-0004 に記録があります。
 
@@ -271,12 +271,12 @@ cp -r examples/gpumd_dftd3 /tmp/gpumd_dftd3 && cd /tmp/gpumd_dftd3
 
 | 番号 | 内容 | 利用者への注意 |
 |---|---|---|
-| 注意 1 | `dftd3` は NEP 以外のポテンシャルでは黙って無視される（`dftd2` はエラー）[UPSTREAM-0002 G、`run.cu:363-370`（`dftd3` はキーワードの出現を数えるだけ）、`run.cu:501-507`（`dftd2` のエラー）] | NEP 以外で `dftd3` を書いても補正は入らない。起動メッセージ（1.5 節）が出ているかを確認する |
+| 注意 1 | `dftd3` は NEP 以外のポテンシャルでは黙って無視される（`dftd2` はエラー）[UPSTREAM-0002 G、`run.cu:363-370`（`dftd3` はキーワードの出現を数えるだけ）、`run.cu:496-502`（`dftd2` のエラー）] | NEP 以外で `dftd3` を書いても補正は入らない。起動メッセージ（1.5 節）が出ているかを確認する |
 | 注意 2 | 小箱経路のメモリは 1 原子あたり約 320 kB（`N × 10000 × 32 B`）。`N × 10000` の int 演算は N が約 35,800 を超えるとオーバーフローし得る [UPSTREAM-0002 C] | 薄い箱に多数の原子を置く設定は避ける。そもそもこの大きさでは小箱経路は実用的でない |
 | 注意 3 | `rc_pot`、`rc_cn` の範囲検査が無く、負値・0・`rc_cn` > `rc_pot` が受理される。小箱判定とセル幅は `rc_pot` だけで決まるため、`rc_cn` > `rc_pot` では配位数の数え落としが起こり得る（推論）[UPSTREAM-0002 E] | `0 < rc_cn ≤ rc_pot` を守る |
 | 注意 4 | 元素記号が一致しないとき `atomic_number` が未初期化のまま使われ、`DFTD3 only supports elements from H to Pu.` が確実には出ない [UPSTREAM-0002 A] | NEP ファイル 1 行目の元素記号の綴りを確認する |
 | 注意 5 | 近傍数が `MN = 10000` を超えても検査がなく、範囲外書き込みが起こり得る（再現はしていない）。`dftd3.rst` にも「検査しない」と記載 [UPSTREAM-0002 D、dftd3.rst] | 水で `rc_pot` を 28 Å 以上にしない（目安。密度が高い系ではより小さくする） |
-| 注意 6 | **（修正済み、DR-006）** 小箱経路から始めた実行で、`npt_*` や `deform` により箱の厚さが `2.5 rc_pot` を超えると、修正前は `force/neighbor.cu:193` の `CUDA Error ... invalid argument` で異常終了していました（セルリスト配列が未確保のため。UPSTREAM-0002 F の疑いを依頼元の報告で確認し、本フォークで再現して修正）。現在は、小箱 → 大箱、大箱 → 小箱、往復のいずれも完走します [UPSTREAM-0003、VER-0030] | 本フォークの `b90c2920` 以降では対策不要です。**それより前のビルドと upstream v5.9.1（確認時点。2026-11-18 の上流 `5c67f365` では `c79ed9a4` で修正済み）では、小箱から始めて箱が `2.5 rc_pot` を超え得る NPT・`deform` を `dftd3` 付きで走らせない**（大箱から始めて小箱に縮む実行は元から正常）。UPSTREAM-0003 は取り下げ済み（上流で修正済み、`c79ed9a4`） |
+| 注意 6 | **（修正済み、DR-006）** 小箱経路から始めた実行で、`npt_*` や `deform` により箱の厚さが `2.5 rc_pot` を超えると、修正前は `force/neighbor.cu:193`（修正前のコミット当時の行番号） の `CUDA Error ... invalid argument` で異常終了していました（セルリスト配列が未確保のため。UPSTREAM-0002 F の疑いを依頼元の報告で確認し、本フォークで再現して修正）。現在は、小箱 → 大箱、大箱 → 小箱、往復のいずれも完走します [UPSTREAM-0003、VER-0030] | 本フォークの `b90c2920` 以降では対策不要です。**それより前のビルドと upstream v5.9.1（確認時点。2026-11-18 の上流 `5c67f365` では `c79ed9a4` で修正済み）では、小箱から始めて箱が `2.5 rc_pot` を超え得る NPT・`deform` を `dftd3` 付きで走らせない**（大箱から始めて小箱に縮む実行は元から正常）。UPSTREAM-0003 は取り下げ済み（上流で修正済み、`c79ed9a4`） |
 | 注意 7 | 配位数項による力の、原子ごとのビリアルへの配分が非対称（相手の D_j のみ）。全ビリアルは正しい [コード、UPSTREAM-0002 G] | 原子ごとのビリアルを使う解析では、この配分に注意する |
 | 注意 8 | 定数 `HartreeBohr6` が CODATA 2018 から求めた値より相対 +8.7×10⁻⁷ 大きい。出典がコードに明記されていない [UPSTREAM-0002 B] | D3 のエネルギーが約 1×10⁻⁶ の相対オーダーで系統的にずれ得る（本フォークの精度許容値 2×10⁻⁶ の約 44%） |
 
