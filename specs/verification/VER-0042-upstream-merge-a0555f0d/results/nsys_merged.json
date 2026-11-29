@@ -1,0 +1,229 @@
+{
+ "w648": {
+  "runs": {
+   "base_bj": [
+    0.4701185,
+    0.47146350000000004,
+    0.4712405
+   ],
+   "new_bj": [
+    0.470535,
+    0.4706,
+    0.470953
+   ],
+   "new_zero": [
+    0.475927,
+    0.475576,
+    0.47887199999999996
+   ]
+  },
+  "median": {
+   "base_bj": 0.4712405,
+   "new_bj": 0.4706,
+   "new_zero": 0.475927
+  },
+  "kernels": {
+   "base_bj": {
+    "find_neighbor_list_small_box": 0.37015750000000003,
+    "find_dftd3_coordination_number_small_box": 0.0537415,
+    "void add_dftd3_force_small_box": 0.03539,
+    "void add_dftd3_force_extra_small_box": 0.011455
+   },
+   "new_bj": {
+    "find_neighbor_list_small_box": 0.370093,
+    "find_dftd3_coordination_number_small_box": 0.0535975,
+    "void add_dftd3_force_small_box": 0.03507,
+    "void add_dftd3_force_extra_small_box": 0.011391
+   },
+   "new_zero": {
+    "find_neighbor_list_small_box": 0.3703165,
+    "find_dftd3_coordination_number_small_box": 0.054269,
+    "void add_dftd3_force_small_box": 0.03971,
+    "void add_dftd3_force_extra_small_box": 0.011423
+   }
+  },
+  "util": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "w5184": {
+  "runs": {
+   "base_bj": [
+    0.7303839983388705,
+    0.7306615813953489,
+    0.7371095813953489
+   ],
+   "new_bj": [
+    0.7182868887043189,
+    0.7172019983388703,
+    0.7216380813953488
+   ],
+   "new_zero": [
+    0.8638220813953489,
+    0.8703556993355481,
+    0.8655964983388704
+   ]
+  },
+  "median": {
+   "base_bj": 0.7306615813953489,
+   "new_bj": 0.7182868887043189,
+   "new_zero": 0.8655964983388704
+  },
+  "kernels": {
+   "base_bj": {
+    "find_cell_counts": 0.003296,
+    "void cub::CUB_200200_860_NS::DeviceScanInitKernel": 0.001024,
+    "void cub::CUB_200200_860_NS::DeviceScanKernel": 0.001984,
+    "find_cell_contents": 0.003552,
+    "void find_dftd3_coordination_number_large_box": 0.07465250000000001,
+    "void find_dftd3_force_large_box": 0.605364,
+    "void find_dftd3_force_extra_large_box": 0.030350500000000002
+   },
+   "new_bj": {
+    "find_cell_counts": 0.003296,
+    "void cub::CUB_200200_860_NS::DeviceScanInitKernel": 0.001024,
+    "void cub::CUB_200200_860_NS::DeviceScanKernel": 0.001984,
+    "find_cell_contents": 0.003551,
+    "void find_dftd3_coordination_number_large_box": 0.07441249999999999,
+    "void find_dftd3_force_large_box": 0.5930595,
+    "void find_dftd3_force_extra_large_box": 0.03027
+   },
+   "new_zero": {
+    "find_cell_counts": 0.003296,
+    "void cub::CUB_200200_860_NS::DeviceScanInitKernel": 0.001024,
+    "void cub::CUB_200200_860_NS::DeviceScanKernel": 0.001984,
+    "find_cell_contents": 0.003552,
+    "void find_dftd3_coordination_number_large_box": 0.0748125,
+    "void find_dftd3_force_large_box": 0.740031,
+    "void find_dftd3_force_extra_large_box": 0.0302225
+   }
+  },
+  "util": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "w41472": {
+  "runs": {
+   "base_bj": [
+    5.744809878737541,
+    5.734336985049834,
+    5.800506593023256
+   ],
+   "new_bj": [
+    5.665895780730897,
+    5.703387182724252,
+    5.737413495016612
+   ],
+   "new_zero": [
+    6.4857587192691035,
+    6.5423267657807305,
+    6.594848249169436
+   ]
+  },
+  "median": {
+   "base_bj": 5.744809878737541,
+   "new_bj": 5.703387182724252,
+   "new_zero": 6.5423267657807305
+  },
+  "kernels": {
+   "base_bj": {
+    "find_cell_counts": 0.00512,
+    "void cub::CUB_200200_860_NS::DeviceScanInitKernel": 0.001056,
+    "void cub::CUB_200200_860_NS::DeviceScanKernel": 0.002591,
+    "find_cell_contents": 0.005472,
+    "void find_dftd3_coordination_number_large_box": 0.746271,
+    "void find_dftd3_force_large_box": 4.7557279999999995,
+    "void find_dftd3_force_extra_large_box": 0.213208
+   },
+   "new_bj": {
+    "find_cell_counts": 0.005088,
+    "void cub::CUB_200200_860_NS::DeviceScanInitKernel": 0.001056,
+    "void cub::CUB_200200_860_NS::DeviceScanKernel": 0.002624,
+    "find_cell_contents": 0.005503,
+    "void find_dftd3_coordination_number_large_box": 0.7487225,
+    "void find_dftd3_force_large_box": 4.7109024999999995,
+    "void find_dftd3_force_extra_large_box": 0.21370299999999998
+   },
+   "new_zero": {
+    "find_cell_counts": 0.0051355,
+    "void cub::CUB_200200_860_NS::DeviceScanInitKernel": 0.001056,
+    "void cub::CUB_200200_860_NS::DeviceScanKernel": 0.002624,
+    "find_cell_contents": 0.005504,
+    "void find_dftd3_coordination_number_large_box": 0.7485955,
+    "void find_dftd3_force_large_box": 5.54385,
+    "void find_dftd3_force_extra_large_box": 0.2197675
+   }
+  },
+  "util": [
+   0,
+   0,
+   0,
+   0
+  ]
+ },
+ "cu4000": {
+  "runs": {
+   "base_bj": [
+    0.47204893355481725,
+    0.4743530930232558,
+    0.4715999850498339
+   ],
+   "new_bj": [
+    0.4648324318936877,
+    0.46414293023255815,
+    0.46449543023255807
+   ],
+   "new_zero": [
+    0.5498064867109634,
+    0.5494684302325582,
+    0.5501109335548173
+   ]
+  },
+  "median": {
+   "base_bj": 0.47204893355481725,
+   "new_bj": 0.46449543023255807,
+   "new_zero": 0.5498064867109634
+  },
+  "kernels": {
+   "base_bj": {
+    "find_cell_counts": 0.0034075,
+    "void cub::CUB_200200_860_NS::DeviceScanInitKernel": 0.001024,
+    "void cub::CUB_200200_860_NS::DeviceScanKernel": 0.002016,
+    "find_cell_contents": 0.003632,
+    "void find_dftd3_coordination_number_large_box": 0.057726,
+    "void find_dftd3_force_large_box": 0.36555499999999996,
+    "void find_dftd3_force_extra_large_box": 0.0286075
+   },
+   "new_bj": {
+    "find_cell_counts": 0.0033915,
+    "void cub::CUB_200200_860_NS::DeviceScanInitKernel": 0.001024,
+    "void cub::CUB_200200_860_NS::DeviceScanKernel": 0.002015,
+    "find_cell_contents": 0.003632,
+    "void find_dftd3_coordination_number_large_box": 0.057486499999999996,
+    "void find_dftd3_force_large_box": 0.35838749999999997,
+    "void find_dftd3_force_extra_large_box": 0.028447
+   },
+   "new_zero": {
+    "find_cell_counts": 0.0033915,
+    "void cub::CUB_200200_860_NS::DeviceScanInitKernel": 0.001024,
+    "void cub::CUB_200200_860_NS::DeviceScanKernel": 0.002016,
+    "find_cell_contents": 0.003632,
+    "void find_dftd3_coordination_number_large_box": 0.057502,
+    "void find_dftd3_force_large_box": 0.443633,
+    "void find_dftd3_force_extra_large_box": 0.028447
+   }
+  },
+  "util": [
+   0,
+   0,
+   0,
+   0
+  ]
+ }
+}

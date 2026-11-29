@@ -80,6 +80,6 @@ D5. Elements (decided 2026-11-06 after VER-0023): D3(0) is limited to Z <= 86 (H
 After the merge of upstream's D3(0) (PR #1935) the fork follows upstream's implementation: single-precision CN kernel for zero damping in both box paths (the fork's double-precision small-box CN is removed).
 - AC-1: for `pbe:graphite` the virial differs from simple-dftd3 by up to 1.01e-5 eV (about 2.1e-6 relative, 1.07-1.12 x the DR-001 AC-1 cap); accepted exception with the bound 1.5e-5 eV in `test_dftd3_zero.py` (`ACCEPTED_VIRIAL_BOUND`). All other cases are within the caps.
 - AC-5: the D3(0) limitation recorded on 2026-11-06 is unchanged in kind; the merged kernels were not re-measured for it.
-- AC-6: the zero path is slower than BJ (upstream PR measurement: +6.5 % small box, +14-24 % large box; accepted by the human 2026-11-22); to be re-measured on the merged binary.
+- AC-6: the zero path is slower than BJ (upstream PR measurement: +6.5 % small box, +14-24 % large box; accepted by the human 2026-11-22); re-measured on the merged binary (nsys D3 total, VER-0042 Speed, 2026-11-30): zero/BJ = 1.011 small box (w648), 1.147 to 1.205 large box (w5184, w41472, Cu 4000); BJ merged/pre-merge 0.983 to 0.999.
 - AC-7: upstream's table file is used; its R0 (4465 values) and 48 functionals were compared entry by entry with the fork's generated table: identical.
 - Error wording follows upstream: `dftd3 zero damping does not support the functional <name>.`, `dftd3 damping must be bj or zero.`

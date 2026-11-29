@@ -1,0 +1,8 @@
+w648 nvidia-smi util before 0
+w648 {'base_bj': 0.4712, 'new_bj': 0.4706, 'new_zero': 0.4759} bj ratio 0.999 zero/bj 1.011 runs {'base_bj': [0.47, 0.471, 0.471], 'new_bj': [0.471, 0.471, 0.471], 'new_zero': [0.476, 0.476, 0.479]} util [0, 0, 0, 0]
+w5184 nvidia-smi util before 0
+w5184 {'base_bj': 0.7307, 'new_bj': 0.7183, 'new_zero': 0.8656} bj ratio 0.983 zero/bj 1.205 runs {'base_bj': [0.73, 0.731, 0.737], 'new_bj': [0.718, 0.717, 0.722], 'new_zero': [0.864, 0.87, 0.866]} util [0, 0, 0, 0]
+w41472 nvidia-smi util before 0
+w41472 {'base_bj': 5.7448, 'new_bj': 5.7034, 'new_zero': 6.5423} bj ratio 0.993 zero/bj 1.147 runs {'base_bj': [5.745, 5.734, 5.801], 'new_bj': [5.666, 5.703, 5.737], 'new_zero': [6.486, 6.542, 6.595]} util [0, 0, 0, 0]
+cu4000 nvidia-smi util before 0
+cu4000 {'base_bj': 0.472, 'new_bj': 0.4645, 'new_zero': 0.5498} bj ratio 0.984 zero/bj 1.184 runs {'base_bj': [0.472, 0.474, 0.472], 'new_bj': [0.465, 0.464, 0.464], 'new_zero': [0.55, 0.549, 0.55]} util [0, 0, 0, 0]
