@@ -25,6 +25,11 @@ J. Chem. Phys. 132, 154104 (2010).
 Effect of the damping function in dispersion corrected density functional
 theory,
 J. Comput. Chem., 32, 1456 (2011).
+
+Major contributors:
+  Zheyong Fan: Initial implementation.
+  Yuxiang Liu: Stable C6 interpolation and caching of reference weights.
+  Michio Katouda: Zero damping, D3(0).
 ------------------------------------------------------------------------------*/
 
 #include "dftd3.cuh"
@@ -63,29 +68,28 @@ const std::string ELEMENTS[NUM_ELEMENTS] = {
 // for a coordination number far from all reference values and C6 = sum_ij c6_ij w_1[i] w_2[j]
 // needs no division. The table holds max_cn weights per atom; weights of reference points
 // beyond num_cn are zero and not read. See ADR-0008.
-template <typename T>
 static __device__ __forceinline__ void
-store_cn_weights(const int z1, const T cn, const int n1, float* g_cn_weight)
+store_cn_weights(const int z1, const float cn, const int n1, float* g_cn_weight)
 {
   const int num_cn_1 = num_cn[z1];
-  T m = (T)0;
+  float m = 0.0f;
   for (int k = 0; k < num_cn_1; ++k) {
-    const T diff = cn - (T)cn_ref[z1 * max_cn + k];
-    const T d2 = diff * diff;
+    const float diff = cn - cn_ref[z1 * max_cn + k];
+    const float d2 = diff * diff;
     m = (k == 0 || d2 < m) ? d2 : m;
   }
-  T e[max_cn];
-  T sum = (T)0;
+  float e[max_cn];
+  float sum = 0.0f;
   for (int k = 0; k < max_cn; ++k) {
-    e[k] = (T)0;
+    e[k] = 0.0f;
     if (k < num_cn_1) {
-      const T diff = cn - (T)cn_ref[z1 * max_cn + k];
-      e[k] = exp((T)-4 * (diff * diff - m));
+      const float diff = cn - cn_ref[z1 * max_cn + k];
+      e[k] = exp(-4.0f * (diff * diff - m));
       sum += e[k];
     }
   }
   for (int k = 0; k < max_cn; ++k) {
-    g_cn_weight[n1 * max_cn + k] = (float)(e[k] / sum);
+    g_cn_weight[n1 * max_cn + k] = e[k] / sum;
   }
 }
 
@@ -212,80 +216,61 @@ d3_zero_term(const float r, const float inv_a, float& g, float& h)
   }
 }
 
-// Damped two-body pair terms shared by the small-box and large-box kernels (BJ and zero damping).
-// Inputs: atomic number indices z1, z2, c6 of the pair (eV A^6), c8/c6, squared distance d12_2.
-// Outputs: pe = half of the pair energy magnitude (full neighbor list), f2 with force factor
-// (force on atom 1 = 2 f2 r12), and the damped functions g6, g8 (the C6 and C8 coefficients
-// multiply s6 g6 and s8 g8 in the energy; used for the coordination-number derivative).
-static __device__ __forceinline__ void d3_damped_pair(
+// z1, z2: 0-based element indices; c6 in eV A^6; d12_2: squared distance.
+// pe: half of the pair energy magnitude; f2: force factor; g6, g8: damped C6 and C8 functions.
+static __device__ __forceinline__ void d3_zero_pair(
   const DFTD3::DFTD3_Para& p,
   const int z1,
   const int z2,
   const float c6,
-  const float c8_over_c6,
+  const float c8,
   const float d12_2,
   float& pe,
   float& f2,
   float& g6,
   float& g8)
 {
-  const float c8 = c6 * c8_over_c6;
-  if (p.damping == 0) {
-    // BJ damping; operation order unchanged (DR-003 AC-3)
-    const float d12_4 = d12_2 * d12_2;
-    const float d12_6 = d12_4 * d12_2;
-    const float d12_8 = d12_6 * d12_2;
-    float damp = p.a1 * sqrt(c8_over_c6) + p.a2;
-    float damp_2 = damp * damp;
-    float damp_4 = damp_2 * damp_2;
-    float damp_6 = 1.0f / (d12_6 + damp_4 * damp_2);
-    float damp_8 = 1.0f / (d12_8 + damp_4 * damp_4);
-    pe = (p.s6 * c6 * damp_6 + p.s8 * c8 * damp_8) * 0.5f;
-    f2 =
-      p.s6 * c6 * 3.0f * d12_4 * (damp_6 * damp_6) + p.s8 * c8 * 4.0f * d12_6 * (damp_8 * damp_8);
-    g6 = damp_6;
-    g8 = damp_8;
-  } else {
-    // zero damping, D3(0); R0 in Angstrom (packed lower triangle of the symmetric table)
-    const int zl = z1 > z2 ? z1 : z2;
-    const int zs = z1 > z2 ? z2 : z1;
-    const float r0 = d3zero_r0ab[zl * (zl + 1) / 2 + zs];
-    const float r = sqrt(d12_2);
-    float h6, h8;
-    d3_zero_term<6>(r, 1.0f / (p.sr6 * r0), g6, h6);
-    d3_zero_term<8>(r, 1.0f / (p.sr8 * r0), g8, h8);
-    pe = (p.s6 * c6 * g6 + p.s8 * c8 * g8) * 0.5f;
-    // r = 0 (coincident atoms): finite zero force instead of 0/0
-    f2 = d12_2 > 0.0f ? 0.5f * (p.s6 * c6 * g6 * h6 + p.s8 * c8 * g8 * h8) / d12_2 : 0.0f;
-  }
+  // R0 in Angstrom, packed lower triangle
+  const int zl = z1 > z2 ? z1 : z2;
+  const int zs = z1 > z2 ? z2 : z1;
+  const float r0 = d3zero_r0ab[zl * (zl + 1) / 2 + zs];
+  const float r = sqrt(d12_2);
+  float h6, h8;
+  d3_zero_term<6>(r, 1.0f / (p.sr6 * r0), g6, h6);
+  d3_zero_term<8>(r, 1.0f / (p.sr8 * r0), g8, h8);
+  pe = (p.s6 * c6 * g6 + p.s8 * c8 * g8) * 0.5f;
+  f2 = d12_2 > 0.0f ? 0.5f * (p.s6 * c6 * g6 * h6 + p.s8 * c8 * g8 * h8) / d12_2 : 0.0f;
 }
 
-// Coordination number of atom n1 summed in type T (float: BJ, double: zero damping).
-template <typename T>
-static __device__ __forceinline__ T cn_sum_small_box(
-  const int N,
-  const int n1,
-  const int z1,
-  const int* g_NN_angular,
-  const int* g_NL_angular,
-  const int* g_type,
+template <bool zero_damping>
+static __device__ __forceinline__ void d3_pair(
   const DFTD3::DFTD3_Para& dftd3_para,
-  const float* g_x12,
-  const float* g_y12,
-  const float* g_z12)
+  const int z1,
+  const int z2,
+  const float c6,
+  const float c8,
+  const float c8_over_c6,
+  const float d12_2,
+  float& pe,
+  float& f2,
+  float& damp_6,
+  float& damp_8)
 {
-  T R_cov_1 = (T)Bohr * (T)covalent_radius[z1];
-  T cn_temp = 0;
-  for (int i1 = 0; i1 < g_NN_angular[n1]; ++i1) {
-    int index = i1 * N + n1;
-    int n2 = g_NL_angular[index];
-    int z2 = dftd3_para.atomic_number[g_type[n2]];
-    T R_cov_2 = (T)Bohr * (T)covalent_radius[z2];
-    T r12[3] = {g_x12[index], g_y12[index], g_z12[index]};
-    T d12 = sqrt(r12[0] * r12[0] + r12[1] * r12[1] + r12[2] * r12[2]);
-    cn_temp += (T)1 / (exp((T)-16 * ((R_cov_1 + R_cov_2) / d12 - (T)1)) + (T)1);
+  if (zero_damping) {
+    d3_zero_pair(dftd3_para, z1, z2, c6, c8, d12_2, pe, f2, damp_6, damp_8);
+  } else {
+    float d12_4 = d12_2 * d12_2;
+    float d12_6 = d12_4 * d12_2;
+    float d12_8 = d12_6 * d12_2;
+    float damp = dftd3_para.a1 * sqrt(c8_over_c6) + dftd3_para.a2;
+    float damp_2 = damp * damp;
+    float damp_4 = damp_2 * damp_2;
+    damp_6 = 1.0f / (d12_6 + damp_4 * damp_2);
+    damp_8 = 1.0f / (d12_8 + damp_4 * damp_4);
+    pe = (dftd3_para.s6 * c6 * damp_6 + dftd3_para.s8 * c8 * damp_8) * 0.5f;
+    f2 = dftd3_para.s6 * c6 * 3.0f * d12_4 * (damp_6 * damp_6) +
+         dftd3_para.s8 * c8 * 4.0f * d12_6 * (damp_8 * damp_8);
   }
-  return cn_temp;
 }
 
 void __global__ find_dftd3_coordination_number_small_box(
@@ -302,18 +287,20 @@ void __global__ find_dftd3_coordination_number_small_box(
 {
   int n1 = blockIdx.x * blockDim.x + threadIdx.x;
   if (n1 < N) {
-    int z1 = dftd3_para.atomic_number[g_type[n1]];
-    if (dftd3_para.damping == 0) { // BJ: float arithmetic
-      const float cn_temp = cn_sum_small_box<float>(
-        N, n1, z1, g_NN_angular, g_NL_angular, g_type, dftd3_para, g_x12, g_y12, g_z12);
-      g_cn[n1] = cn_temp;
-      store_cn_weights(z1, cn_temp, n1, g_cn_weight);
-    } else { // zero damping: double CN, weights from the double CN, g_cn stored as float
-      const double cn_temp = cn_sum_small_box<double>(
-        N, n1, z1, g_NN_angular, g_NL_angular, g_type, dftd3_para, g_x12, g_y12, g_z12);
-      g_cn[n1] = (float)cn_temp;
-      store_cn_weights(z1, cn_temp, n1, g_cn_weight);
+    const int z1 = dftd3_para.atomic_number[g_type[n1]];
+    const float R_cov_1 = Bohr * covalent_radius[z1];
+    float cn_temp = 0.0f;
+    for (int i1 = 0; i1 < g_NN_angular[n1]; ++i1) {
+      const int index = i1 * N + n1;
+      const int n2 = g_NL_angular[index];
+      const int z2 = dftd3_para.atomic_number[g_type[n2]];
+      const float R_cov_2 = Bohr * covalent_radius[z2];
+      const float r12[3] = {g_x12[index], g_y12[index], g_z12[index]};
+      const float d12 = sqrt(r12[0] * r12[0] + r12[1] * r12[1] + r12[2] * r12[2]);
+      cn_temp += 1.0f / (exp(-16.0f * ((R_cov_1 + R_cov_2) / d12 - 1.0f)) + 1.0f);
     }
+    g_cn[n1] = cn_temp;
+    store_cn_weights(z1, cn_temp, n1, g_cn_weight);
   }
 }
 
@@ -639,7 +626,7 @@ reduce_sub_large_box(float (*s_red)[BLOCK_SIZE_LARGE_BOX], const int tid, const 
 // atom collects its own force and virial from its own list only (no scattered updates of n2).
 constexpr int MAX_NUM_SUB_SMALL_BOX = BLOCK_SIZE_LARGE_BOX;
 
-template <int num_sub>
+template <int num_sub, bool zero_damping>
 __global__ void add_dftd3_force_small_box(
   DFTD3::DFTD3_Para dftd3_para,
   const int N,
@@ -710,8 +697,9 @@ __global__ void add_dftd3_force_small_box(
     dc6 *= HartreeBohr6;
 
     const float c8_over_c6 = 3.0f * r2r4[z1] * r2r4[z2] * Bohr2;
+    const float c8 = c6 * c8_over_c6;
     float pe_pair, f2, g6, g8;
-    d3_damped_pair(dftd3_para, z1, z2, c6, c8_over_c6, d12_2, pe_pair, f2, g6, g8);
+    d3_pair<zero_damping>(dftd3_para, z1, z2, c6, c8, c8_over_c6, d12_2, pe_pair, f2, g6, g8);
     s_pe -= pe_pair;
     float f12[3] = {r12[0] * f2, r12[1] * f2, r12[2] * f2};
     s_fx += 2.0f * f12[0];
@@ -1117,7 +1105,7 @@ __global__ void find_dftd3_coordination_number_large_box(
   store_cn_weights(atomic_number_1, cn_temp, n1, g_cn_weight);
 }
 
-template <int num_sub>
+template <int num_sub, bool zero_damping>
 __global__ void find_dftd3_force_large_box(
   const DFTD3::DFTD3_Para dftd3_para,
   const float rc,
@@ -1237,12 +1225,14 @@ __global__ void find_dftd3_force_large_box(
             dc6 *= HartreeBohr6;
 
             const float c8_over_c6 = 3.0f * r2r4[atomic_number_1] * r2r4[atomic_number_2] * Bohr2;
+            const float c8 = c6 * c8_over_c6;
             float pe_pair, f2, g6, g8;
-            d3_damped_pair(
+            d3_pair<zero_damping>(
               dftd3_para,
               atomic_number_1,
               atomic_number_2,
               c6,
+              c8,
               c8_over_c6,
               d12_2,
               pe_pair,
@@ -1596,26 +1586,19 @@ void DFTD3::compute_small_box(
   const int block_extra = (num_sub_extra == 1) ? 64 : BLOCK_SIZE_LARGE_BOX;
   const int blocks_extra = (N * num_sub_extra + block_extra - 1) / block_extra;
 
+#define DFTD3_LAUNCH_FORCE_SMALL_BOX_ARGS                                                          \
+  dftd3_para, N, NN_radial.data(), NL_radial.data(), type.data(), c6_ref.data(), cn.data(),        \
+    cn_weight.data(), r12.data(), r12.data() + size_x12, r12.data() + size_x12 * 2,                \
+    potential_per_atom.data(), force_per_atom.data(), force_per_atom.data() + N,                   \
+    force_per_atom.data() + N * 2, virial_per_atom.data(), dc6_sum.data(), dc8_sum.data()
 #define DFTD3_LAUNCH_FORCE_SMALL_BOX(NS)                                                           \
-  add_dftd3_force_small_box<NS><<<blocks_force, block_force>>>(                                    \
-    dftd3_para,                                                                                    \
-    N,                                                                                             \
-    NN_radial.data(),                                                                              \
-    NL_radial.data(),                                                                              \
-    type.data(),                                                                                   \
-    c6_ref.data(),                                                                                 \
-    cn.data(),                                                                                     \
-    cn_weight.data(),                                                                              \
-    r12.data(),                                                                                    \
-    r12.data() + size_x12,                                                                         \
-    r12.data() + size_x12 * 2,                                                                     \
-    potential_per_atom.data(),                                                                     \
-    force_per_atom.data(),                                                                         \
-    force_per_atom.data() + N,                                                                     \
-    force_per_atom.data() + N * 2,                                                                 \
-    virial_per_atom.data(),                                                                        \
-    dc6_sum.data(),                                                                                \
-    dc8_sum.data());
+  if (dftd3_para.damping == 1) {                                                                   \
+    add_dftd3_force_small_box<NS, true>                                                            \
+      <<<blocks_force, block_force>>>(DFTD3_LAUNCH_FORCE_SMALL_BOX_ARGS);                          \
+  } else {                                                                                         \
+    add_dftd3_force_small_box<NS, false>                                                           \
+      <<<blocks_force, block_force>>>(DFTD3_LAUNCH_FORCE_SMALL_BOX_ARGS);                          \
+  }
   switch (num_sub_force) {
     case 1:
       DFTD3_LAUNCH_FORCE_SMALL_BOX(1)
@@ -1643,6 +1626,7 @@ void DFTD3::compute_small_box(
       break;
   }
 #undef DFTD3_LAUNCH_FORCE_SMALL_BOX
+#undef DFTD3_LAUNCH_FORCE_SMALL_BOX_ARGS
   GPU_CHECK_KERNEL
 
 #define DFTD3_LAUNCH_EXTRA_SMALL_BOX(NS)                                                           \
@@ -1746,6 +1730,7 @@ void DFTD3::compute_large_box(
     num_bins_radial,
     box,
     position_per_atom,
+    cell_scan_,
     cell_count_radial,
     cell_count_sum_radial,
     cell_contents_radial);
@@ -1754,6 +1739,7 @@ void DFTD3::compute_large_box(
     num_bins_angular,
     box,
     position_per_atom,
+    cell_scan_,
     cell_count_angular,
     cell_count_sum_angular,
     cell_contents_angular);
@@ -1802,32 +1788,21 @@ void DFTD3::compute_large_box(
 #undef DFTD3_LAUNCH_CN_LARGE_BOX
   GPU_CHECK_KERNEL
 
+#define DFTD3_LAUNCH_FORCE_LARGE_BOX_ARGS                                                          \
+  dftd3_para, rc_radial, N, num_bins_radial[0], num_bins_radial[1], num_bins_radial[2], box,       \
+    type.data(), cell_count_radial.data(), cell_count_sum_radial.data(),                           \
+    cell_contents_radial.data(), c6_ref.data(), cn.data(), cn_weight.data(),                       \
+    position_per_atom.data(), position_per_atom.data() + N, position_per_atom.data() + N * 2,      \
+    potential_per_atom.data(), force_per_atom.data(), force_per_atom.data() + N,                   \
+    force_per_atom.data() + N * 2, virial_per_atom.data(), dc6_sum.data(), dc8_sum.data()
 #define DFTD3_LAUNCH_FORCE_LARGE_BOX(NS)                                                           \
-  find_dftd3_force_large_box<NS><<<num_blocks, block_size>>>(                                      \
-    dftd3_para,                                                                                    \
-    rc_radial,                                                                                     \
-    N,                                                                                             \
-    num_bins_radial[0],                                                                            \
-    num_bins_radial[1],                                                                            \
-    num_bins_radial[2],                                                                            \
-    box,                                                                                           \
-    type.data(),                                                                                   \
-    cell_count_radial.data(),                                                                      \
-    cell_count_sum_radial.data(),                                                                  \
-    cell_contents_radial.data(),                                                                   \
-    c6_ref.data(),                                                                                 \
-    cn.data(),                                                                                     \
-    cn_weight.data(),                                                                              \
-    position_per_atom.data(),                                                                      \
-    position_per_atom.data() + N,                                                                  \
-    position_per_atom.data() + N * 2,                                                              \
-    potential_per_atom.data(),                                                                     \
-    force_per_atom.data(),                                                                         \
-    force_per_atom.data() + N,                                                                     \
-    force_per_atom.data() + N * 2,                                                                 \
-    virial_per_atom.data(),                                                                        \
-    dc6_sum.data(),                                                                                \
-    dc8_sum.data());
+  if (dftd3_para.damping == 1) {                                                                   \
+    find_dftd3_force_large_box<NS, true>                                                           \
+      <<<num_blocks, block_size>>>(DFTD3_LAUNCH_FORCE_LARGE_BOX_ARGS);                             \
+  } else {                                                                                         \
+    find_dftd3_force_large_box<NS, false>                                                          \
+      <<<num_blocks, block_size>>>(DFTD3_LAUNCH_FORCE_LARGE_BOX_ARGS);                             \
+  }
   switch (num_sub) {
     case 1:
       DFTD3_LAUNCH_FORCE_LARGE_BOX(1)
@@ -1849,6 +1824,7 @@ void DFTD3::compute_large_box(
       break;
   }
 #undef DFTD3_LAUNCH_FORCE_LARGE_BOX
+#undef DFTD3_LAUNCH_FORCE_LARGE_BOX_ARGS
   GPU_CHECK_KERNEL
 
 #define DFTD3_LAUNCH_EXTRA_LARGE_BOX(NS)                                                           \
@@ -1911,6 +1887,7 @@ void DFTD3::compute(
   if (dftd3_para.damping == 1 && !elements_checked) {
     check_elements(type);
   }
+
   const bool is_small_box = get_expanded_box(rc_radial, box, ebox);
 
   if (is_small_box) {
@@ -1922,148 +1899,6 @@ void DFTD3::compute(
   }
 }
 
-void DFTD3::initialize(
-  std::string& functional,
-  const float rc_potential,
-  const float rc_coordination_number,
-  const std::string& potential_file_name,
-  const std::string& damping)
-{
-  rc_radial = rc_potential;
-  rc_angular = rc_coordination_number;
-
-  std::transform(functional.begin(), functional.end(), functional.begin(), [](unsigned char c) {
-    return std::tolower(c);
-  });
-
-  const bool zero_damping = (damping == "zero");
-  dftd3_para.damping = zero_damping ? 1 : 0;
-  bool valid = false;
-
-  if (zero_damping) {
-    for (int k = 0; k < D3ZERO_NUM_PARAMS; ++k) {
-      if (functional == D3ZERO_PARAMS[k].name) {
-        dftd3_para.s6 = D3ZERO_PARAMS[k].s6;
-        dftd3_para.sr6 = D3ZERO_PARAMS[k].sr6;
-        dftd3_para.s8 = D3ZERO_PARAMS[k].s8;
-        dftd3_para.sr8 = D3ZERO_PARAMS[k].sr8;
-        valid = true;
-        break;
-      }
-    }
-  } else {
-    valid = valid || set_para(functional, "b1b95", 1.000, 0.2092, 1.4507, 5.5545, dftd3_para);
-    valid = valid || set_para(functional, "b2gpplyp", 0.560, 0.0000, 0.2597, 6.3332, dftd3_para);
-    valid = valid || set_para(functional, "b2plyp", 0.640, 0.3065, 0.9147, 5.0570, dftd3_para);
-    valid = valid || set_para(functional, "b3lyp", 1.000, 0.3981, 1.9889, 4.4211, dftd3_para);
-    valid = valid || set_para(functional, "b3pw91", 1.000, 0.4312, 2.8524, 4.4693, dftd3_para);
-    valid = valid || set_para(functional, "b97d", 1.000, 0.5545, 2.2609, 3.2297, dftd3_para);
-    valid = valid || set_para(functional, "bhlyp", 1.000, 0.2793, 1.0354, 4.9615, dftd3_para);
-    valid = valid || set_para(functional, "blyp", 1.000, 0.4298, 2.6996, 4.2359, dftd3_para);
-    valid = valid || set_para(functional, "bmk", 1.000, 0.1940, 2.0860, 5.9197, dftd3_para);
-    valid = valid || set_para(functional, "bop", 1.000, 0.4870, 3.295, 3.5043, dftd3_para);
-    valid = valid || set_para(functional, "bp86", 1.000, 0.3946, 3.2822, 4.8516, dftd3_para);
-    valid = valid || set_para(functional, "bpbe", 1.000, 0.4567, 4.0728, 4.3908, dftd3_para);
-    valid = valid || set_para(functional, "camb3lyp", 1.000, 0.3708, 2.0674, 5.4743, dftd3_para);
-    valid = valid || set_para(functional, "dsdblyp", 0.500, 0.0000, 0.2130, 6.0519, dftd3_para);
-    valid = valid || set_para(functional, "hcth120", 1.000, 0.3563, 1.0821, 4.3359, dftd3_para);
-    valid = valid || set_para(functional, "hf", 1.000, 0.3385, 0.9171, 2.883, dftd3_para);
-    valid = valid || set_para(functional, "hse-hjs", 1.000, 0.3830, 2.3100, 5.685, dftd3_para);
-    valid = valid || set_para(functional, "lc-wpbe08", 1.000, 0.3919, 1.8541, 5.0897, dftd3_para);
-    valid = valid || set_para(functional, "lcwpbe", 1.000, 0.3919, 1.8541, 5.0897, dftd3_para);
-    valid = valid || set_para(functional, "m11", 1.000, 0.0000, 2.8112, 10.1389, dftd3_para);
-    valid = valid || set_para(functional, "mn12l", 1.000, 0.0000, 2.2674, 9.1494, dftd3_para);
-    valid = valid || set_para(functional, "mn12sx", 1.000, 0.0983, 1.1674, 8.0259, dftd3_para);
-    valid = valid || set_para(functional, "mpw1b95", 1.000, 0.1955, 1.0508, 6.4177, dftd3_para);
-    valid = valid || set_para(functional, "mpwb1k", 1.000, 0.1474, 0.9499, 6.6223, dftd3_para);
-    valid = valid || set_para(functional, "mpwlyp", 1.000, 0.4831, 2.0077, 4.5323, dftd3_para);
-    valid = valid || set_para(functional, "n12sx", 1.000, 0.3283, 2.4900, 5.7898, dftd3_para);
-    valid = valid || set_para(functional, "olyp", 1.000, 0.5299, 2.6205, 2.8065, dftd3_para);
-    valid = valid || set_para(functional, "opbe", 1.000, 0.5512, 3.3816, 2.9444, dftd3_para);
-    valid = valid || set_para(functional, "otpss", 1.000, 0.4634, 2.7495, 4.3153, dftd3_para);
-    valid = valid || set_para(functional, "pbe", 1.000, 0.4289, 0.7875, 4.4407, dftd3_para);
-    valid = valid || set_para(functional, "pbe0", 1.000, 0.4145, 1.2177, 4.8593, dftd3_para);
-    valid = valid || set_para(functional, "pbe38", 1.000, 0.3995, 1.4623, 5.1405, dftd3_para);
-    valid = valid || set_para(functional, "pbesol", 1.000, 0.4466, 2.9491, 6.1742, dftd3_para);
-    valid = valid || set_para(functional, "ptpss", 0.750, 0.000, 0.2804, 6.5745, dftd3_para);
-    valid = valid || set_para(functional, "pw6b95", 1.000, 0.2076, 0.7257, 6.375, dftd3_para);
-    valid = valid || set_para(functional, "pwb6k", 1.000, 0.1805, 0.9383, 7.7627, dftd3_para);
-    valid = valid || set_para(functional, "pwpb95", 0.820, 0.0000, 0.2904, 7.3141, dftd3_para);
-    valid = valid || set_para(functional, "revpbe", 1.000, 0.5238, 2.3550, 3.5016, dftd3_para);
-    valid = valid || set_para(functional, "revpbe0", 1.000, 0.4679, 1.7588, 3.7619, dftd3_para);
-    valid = valid || set_para(functional, "revpbe38", 1.000, 0.4309, 1.4760, 3.9446, dftd3_para);
-    valid = valid || set_para(functional, "revssb", 1.000, 0.4720, 0.4389, 4.0986, dftd3_para);
-    valid = valid || set_para(functional, "rpbe", 1.000, 0.1820, 0.8318, 4.0094, dftd3_para);
-    valid = valid || set_para(functional, "rpw86pbe", 1.000, 0.4613, 1.3845, 4.5062, dftd3_para);
-    valid = valid || set_para(functional, "scan", 1.000, 0.5380, 0.0000, 5.42, dftd3_para);
-    valid = valid || set_para(functional, "sogga11x", 1.000, 0.1330, 1.1426, 5.7381, dftd3_para);
-    valid = valid || set_para(functional, "ssb", 1.000, -0.0952, -0.1744, 5.2170, dftd3_para);
-    valid = valid || set_para(functional, "tpss", 1.000, 0.4535, 1.9435, 4.4752, dftd3_para);
-    valid = valid || set_para(functional, "tpss0", 1.000, 0.3768, 1.2576, 4.5865, dftd3_para);
-    valid = valid || set_para(functional, "tpssh", 1.000, 0.4529, 2.2382, 4.6550, dftd3_para);
-    valid = valid || set_para(functional, "b2kplyp", 0.64, 0.0000, 0.1521, 7.1916, dftd3_para);
-    valid = valid || set_para(functional, "dsd-pbep86", 0.418, 0.0000, 0.0000, 5.6500, dftd3_para);
-    valid = valid || set_para(functional, "b97m", 1.0000, -0.0780, 0.1384, 5.5946, dftd3_para);
-    valid = valid || set_para(functional, "wb97x", 1.0000, 0.0000, 0.2641, 5.4959, dftd3_para);
-    valid = valid || set_para(functional, "wb97m", 1.0000, 0.5660, 0.3908, 3.1280, dftd3_para);
-  }
-
-  if (!valid) {
-    std::cout << "The " << functional << " functional is not supported for DFT-D3 with "
-              << (zero_damping ? "zero" : "BJ") << " damping.\n"
-              << std::endl;
-    exit(1);
-  }
-
-  std::cout << "    Add DFT-D3:" << std::endl;
-  std::cout << "        potential cutoff = " << rc_potential << " Angstrom" << std::endl;
-  std::cout << "        coordination number cutoff = " << rc_coordination_number << " Angstrom"
-            << std::endl;
-  std::cout << "        functional = " << functional << std::endl;
-  if (zero_damping) { // BJ output stays unchanged (ADR-0003 item 4)
-    std::cout << "        damping = zero (D3(0))" << std::endl;
-  }
-  std::cout << "            s6 = " << dftd3_para.s6 << std::endl;
-  std::cout << "            s8 = " << dftd3_para.s8 << std::endl;
-  if (zero_damping) {
-    std::cout << "            sr6 = " << dftd3_para.sr6 << std::endl;
-    std::cout << "            sr8 = " << dftd3_para.sr8 << std::endl;
-    std::cout << "            alpha6 = 14, alpha8 = 16" << std::endl;
-  } else {
-    std::cout << "            a1 = " << dftd3_para.a1 << std::endl;
-    std::cout << "            a2 = " << dftd3_para.a2 << " Angstrom" << std::endl;
-  }
-
-  c6_ref.resize(111625);
-  c6_ref.copy_from_host(c6_ref_cpu);
-
-  find_atomic_number(potential_file_name, dftd3_para.atomic_number);
-  elements_checked = false;
-}
-
-std::string DFTD3::parse_damping(const std::vector<std::string>& tokens)
-{
-  if (tokens.size() < 4) {
-    std::cout << "dftd3 must have 3 parameters (functional, potential cutoff, coordination number "
-                 "cutoff) and an optional damping (zero or bj)\n";
-    exit(1);
-  }
-  if (tokens.size() > 5) {
-    std::cout << "dftd3 has too many parameters; the syntax is dftd3 <functional> <rc_potential> "
-                 "<rc_cn> [zero|bj] (damping must be zero or bj, lower case)\n";
-    exit(1);
-  }
-  if (tokens.size() == 4) {
-    return "bj";
-  }
-  if (tokens[4] != "zero" && tokens[4] != "bj") {
-    std::cout << "dftd3 damping must be zero or bj (lower case), not " << tokens[4] << "\n";
-    exit(1);
-  }
-  return tokens[4];
-}
-
-// D3(0) is tabulated for Z <= 86 only (DR-003 D5); the atom types actually present are checked.
 void DFTD3::check_elements(const GPU_Vector<int>& type)
 {
   const int N = type.size();
@@ -2089,4 +1924,129 @@ void DFTD3::check_elements(const GPU_Vector<int>& type)
     PRINT_INPUT_ERROR(msg.c_str());
   }
   elements_checked = true;
+}
+
+void DFTD3::initialize(
+  std::string& functional,
+  const float rc_potential,
+  const float rc_coordination_number,
+  const std::string& potential_file_name,
+  const std::string& damping)
+{
+  rc_radial = rc_potential;
+  rc_angular = rc_coordination_number;
+
+  std::transform(functional.begin(), functional.end(), functional.begin(), [](unsigned char c) {
+    return std::tolower(c);
+  });
+
+  if (damping != "bj" && damping != "zero") {
+    PRINT_INPUT_ERROR("dftd3 damping must be bj or zero.");
+  }
+  const bool zero_damping = (damping == "zero");
+  dftd3_para.damping = zero_damping ? 1 : 0;
+  bool valid = false;
+
+  if (zero_damping) {
+    for (int k = 0; k < D3ZERO_NUM_PARAMS; ++k) {
+      if (functional == D3ZERO_PARAMS[k].name) {
+        dftd3_para.s6 = D3ZERO_PARAMS[k].s6;
+        dftd3_para.sr6 = D3ZERO_PARAMS[k].sr6;
+        dftd3_para.s8 = D3ZERO_PARAMS[k].s8;
+        dftd3_para.sr8 = D3ZERO_PARAMS[k].sr8;
+        valid = true;
+        break;
+      }
+    }
+    if (!valid) {
+      std::string msg = "dftd3 zero damping does not support the functional " + functional + ".";
+      PRINT_INPUT_ERROR(msg.c_str());
+    }
+  }
+  valid = valid || set_para(functional, "b1b95", 1.000, 0.2092, 1.4507, 5.5545, dftd3_para);
+  valid = valid || set_para(functional, "b2gpplyp", 0.560, 0.0000, 0.2597, 6.3332, dftd3_para);
+  valid = valid || set_para(functional, "b2plyp", 0.640, 0.3065, 0.9147, 5.0570, dftd3_para);
+  valid = valid || set_para(functional, "b3lyp", 1.000, 0.3981, 1.9889, 4.4211, dftd3_para);
+  valid = valid || set_para(functional, "b3pw91", 1.000, 0.4312, 2.8524, 4.4693, dftd3_para);
+  valid = valid || set_para(functional, "b97d", 1.000, 0.5545, 2.2609, 3.2297, dftd3_para);
+  valid = valid || set_para(functional, "bhlyp", 1.000, 0.2793, 1.0354, 4.9615, dftd3_para);
+  valid = valid || set_para(functional, "blyp", 1.000, 0.4298, 2.6996, 4.2359, dftd3_para);
+  valid = valid || set_para(functional, "bmk", 1.000, 0.1940, 2.0860, 5.9197, dftd3_para);
+  valid = valid || set_para(functional, "bop", 1.000, 0.4870, 3.295, 3.5043, dftd3_para);
+  valid = valid || set_para(functional, "bp86", 1.000, 0.3946, 3.2822, 4.8516, dftd3_para);
+  valid = valid || set_para(functional, "bpbe", 1.000, 0.4567, 4.0728, 4.3908, dftd3_para);
+  valid = valid || set_para(functional, "camb3lyp", 1.000, 0.3708, 2.0674, 5.4743, dftd3_para);
+  valid = valid || set_para(functional, "dsdblyp", 0.500, 0.0000, 0.2130, 6.0519, dftd3_para);
+  valid = valid || set_para(functional, "hcth120", 1.000, 0.3563, 1.0821, 4.3359, dftd3_para);
+  valid = valid || set_para(functional, "hf", 1.000, 0.3385, 0.9171, 2.883, dftd3_para);
+  valid = valid || set_para(functional, "hse-hjs", 1.000, 0.3830, 2.3100, 5.685, dftd3_para);
+  valid = valid || set_para(functional, "lc-wpbe08", 1.000, 0.3919, 1.8541, 5.0897, dftd3_para);
+  valid = valid || set_para(functional, "lcwpbe", 1.000, 0.3919, 1.8541, 5.0897, dftd3_para);
+  valid = valid || set_para(functional, "m11", 1.000, 0.0000, 2.8112, 10.1389, dftd3_para);
+  valid = valid || set_para(functional, "mn12l", 1.000, 0.0000, 2.2674, 9.1494, dftd3_para);
+  valid = valid || set_para(functional, "mn12sx", 1.000, 0.0983, 1.1674, 8.0259, dftd3_para);
+  valid = valid || set_para(functional, "mpw1b95", 1.000, 0.1955, 1.0508, 6.4177, dftd3_para);
+  valid = valid || set_para(functional, "mpwb1k", 1.000, 0.1474, 0.9499, 6.6223, dftd3_para);
+  valid = valid || set_para(functional, "mpwlyp", 1.000, 0.4831, 2.0077, 4.5323, dftd3_para);
+  valid = valid || set_para(functional, "n12sx", 1.000, 0.3283, 2.4900, 5.7898, dftd3_para);
+  valid = valid || set_para(functional, "olyp", 1.000, 0.5299, 2.6205, 2.8065, dftd3_para);
+  valid = valid || set_para(functional, "opbe", 1.000, 0.5512, 3.3816, 2.9444, dftd3_para);
+  valid = valid || set_para(functional, "otpss", 1.000, 0.4634, 2.7495, 4.3153, dftd3_para);
+  valid = valid || set_para(functional, "pbe", 1.000, 0.4289, 0.7875, 4.4407, dftd3_para);
+  valid = valid || set_para(functional, "pbe0", 1.000, 0.4145, 1.2177, 4.8593, dftd3_para);
+  valid = valid || set_para(functional, "pbe38", 1.000, 0.3995, 1.4623, 5.1405, dftd3_para);
+  valid = valid || set_para(functional, "pbesol", 1.000, 0.4466, 2.9491, 6.1742, dftd3_para);
+  valid = valid || set_para(functional, "ptpss", 0.750, 0.000, 0.2804, 6.5745, dftd3_para);
+  valid = valid || set_para(functional, "pw6b95", 1.000, 0.2076, 0.7257, 6.375, dftd3_para);
+  valid = valid || set_para(functional, "pwb6k", 1.000, 0.1805, 0.9383, 7.7627, dftd3_para);
+  valid = valid || set_para(functional, "pwpb95", 0.820, 0.0000, 0.2904, 7.3141, dftd3_para);
+  valid = valid || set_para(functional, "revpbe", 1.000, 0.5238, 2.3550, 3.5016, dftd3_para);
+  valid = valid || set_para(functional, "revpbe0", 1.000, 0.4679, 1.7588, 3.7619, dftd3_para);
+  valid = valid || set_para(functional, "revpbe38", 1.000, 0.4309, 1.4760, 3.9446, dftd3_para);
+  valid = valid || set_para(functional, "revssb", 1.000, 0.4720, 0.4389, 4.0986, dftd3_para);
+  valid = valid || set_para(functional, "rpbe", 1.000, 0.1820, 0.8318, 4.0094, dftd3_para);
+  valid = valid || set_para(functional, "rpw86pbe", 1.000, 0.4613, 1.3845, 4.5062, dftd3_para);
+  valid = valid || set_para(functional, "scan", 1.000, 0.5380, 0.0000, 5.42, dftd3_para);
+  valid = valid || set_para(functional, "sogga11x", 1.000, 0.1330, 1.1426, 5.7381, dftd3_para);
+  valid = valid || set_para(functional, "ssb", 1.000, -0.0952, -0.1744, 5.2170, dftd3_para);
+  valid = valid || set_para(functional, "tpss", 1.000, 0.4535, 1.9435, 4.4752, dftd3_para);
+  valid = valid || set_para(functional, "tpss0", 1.000, 0.3768, 1.2576, 4.5865, dftd3_para);
+  valid = valid || set_para(functional, "tpssh", 1.000, 0.4529, 2.2382, 4.6550, dftd3_para);
+  valid = valid || set_para(functional, "b2kplyp", 0.64, 0.0000, 0.1521, 7.1916, dftd3_para);
+  valid = valid || set_para(functional, "dsd-pbep86", 0.418, 0.0000, 0.0000, 5.6500, dftd3_para);
+  valid = valid || set_para(functional, "b97m", 1.0000, -0.0780, 0.1384, 5.5946, dftd3_para);
+  valid = valid || set_para(functional, "wb97x", 1.0000, 0.0000, 0.2641, 5.4959, dftd3_para);
+  valid = valid || set_para(functional, "wb97m", 1.0000, 0.5660, 0.3908, 3.1280, dftd3_para);
+
+  if (!valid) {
+    std::cout << "The " << functional
+              << " functional is not supported for DFT-D3 with BJ damping.\n"
+              << std::endl;
+    exit(1);
+  }
+
+  std::cout << "    Add DFT-D3:" << std::endl;
+  std::cout << "        potential cutoff = " << rc_potential << " Angstrom" << std::endl;
+  std::cout << "        coordination number cutoff = " << rc_coordination_number << " Angstrom"
+            << std::endl;
+  std::cout << "        functional = " << functional << std::endl;
+  if (zero_damping) {
+    std::cout << "        damping = zero (D3(0))" << std::endl;
+  }
+  std::cout << "            s6 = " << dftd3_para.s6 << std::endl;
+  std::cout << "            s8 = " << dftd3_para.s8 << std::endl;
+  if (zero_damping) {
+    std::cout << "            sr6 = " << dftd3_para.sr6 << std::endl;
+    std::cout << "            sr8 = " << dftd3_para.sr8 << std::endl;
+    std::cout << "            alpha6 = 14, alpha8 = 16" << std::endl;
+  } else {
+    std::cout << "            a1 = " << dftd3_para.a1 << std::endl;
+    std::cout << "            a2 = " << dftd3_para.a2 << " Angstrom" << std::endl;
+  }
+
+  c6_ref.resize(111625);
+  c6_ref.copy_from_host(c6_ref_cpu);
+
+  find_atomic_number(potential_file_name, dftd3_para.atomic_number);
+  elements_checked = false;
 }

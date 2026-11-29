@@ -33,20 +33,20 @@ public:
   std::vector<double> cpu_spin_per_atom;
   std::vector<double> cpu_spin_velocity_per_atom;
   std::vector<std::string> cpu_atom_symbol;
-  GPU_Vector<int> type;                  // per-atom type (1 component)
-  GPU_Vector<double> mass;               // per-atom mass (1 component)
-  GPU_Vector<float> charge;              // per-atom charge (1 component)
-  GPU_Vector<double> position_per_atom;  // per-atom position (3 components)
-  GPU_Vector<int> position_image;        // per-atom periodic image (3 components)
-  GPU_Vector<double> unwrapped_position; // unwrapped per-atom position (3 components)
-  GPU_Vector<double> velocity_per_atom;  // per-atom velocity (3 components)
-  GPU_Vector<double> spin_per_atom;      // Cartesian magnetic moment (3 components)
+  GPU_Vector<int> type;                      // per-atom type (1 component)
+  GPU_Vector<double> mass;                   // per-atom mass (1 component)
+  GPU_Vector<float> charge;                  // per-atom charge (1 component)
+  GPU_Vector<double> position_per_atom;      // per-atom position (3 components)
+  GPU_Vector<int> position_image;            // per-atom periodic image (3 components)
+  GPU_Vector<double> unwrapped_position;     // unwrapped per-atom position (3 components)
+  GPU_Vector<double> velocity_per_atom;      // per-atom velocity (3 components)
+  GPU_Vector<double> spin_per_atom;          // Cartesian magnetic moment (3 components)
   GPU_Vector<double> spin_velocity_per_atom; // spin velocity (3 components)
-  GPU_Vector<double> mforce_per_atom;    // -dE/dS (3 components)
-  GPU_Vector<double> force_per_atom;     // per-atom force (3 components)
-  GPU_Vector<double> heat_per_atom;      // per-atom heat current (5 components)
-  GPU_Vector<double> virial_per_atom;    // per-atom virial (9 components)
-  GPU_Vector<double> potential_per_atom; // per-atom potential energy (1 component)
+  GPU_Vector<double> mforce_per_atom;        // -dE/dS (3 components)
+  GPU_Vector<double> force_per_atom;         // per-atom force (3 components)
+  GPU_Vector<double> heat_per_atom;          // per-atom heat current (5 components)
+  GPU_Vector<double> virial_per_atom;        // per-atom virial (9 components)
+  GPU_Vector<double> potential_per_atom;     // per-atom potential energy (1 component)
   bool has_spin = false;
   bool spin_velocity_initialized = false;
   // for beads in PIMD
@@ -57,6 +57,7 @@ public:
   std::vector<GPU_Vector<double>> potential_beads;
   std::vector<GPU_Vector<double>> virial_beads;
 
+  static double default_mass(const std::string& symbol);
   int number_of_type(std::string& symbol);
   void enable_unwrapped_position();
   void update_unwrapped_position(const Box& box);

@@ -16,8 +16,8 @@
 /*----------------------------------------------------------------------------80
 Cell-list neighbor construction and rebuild checks for NEP-spin.
 
-Contributors:
-Chengbing Chen, 1747193328@qq.com
+Major contributors:
+  Chengbing Chen: Initial implementation.
 ------------------------------------------------------------------------------*/
 
 #include "nep_spin.cuh"
@@ -165,7 +165,8 @@ void NEP_Spin::Neighbors::find_neighbor_global(
   const double cutoff = rc + skin_;
   int bins[3];
   box.get_num_bins(0.5 * cutoff, bins);
-  find_cell_list(0.5 * cutoff, bins, box, position, cell_count_, cell_sum_, cell_contents_);
+  find_cell_list(
+    0.5 * cutoff, bins, box, position, cell_scan_, cell_count_, cell_sum_, cell_contents_);
   flag_.fill(0);
   find_spin_neighbors<<<grid, 256>>>(
     box,
@@ -189,9 +190,8 @@ void NEP_Spin::Neighbors::find_neighbor_global(
     capacity_,
     flag_.data());
   GPU_CHECK_KERNEL
-  int required;
-  flag_.copy_to_host(&required);
-  if (required > capacity_) {
+  flag_.copy_to_host(&max_neighbors_);
+  if (max_neighbors_ > capacity_) {
     PRINT_INPUT_ERROR(
       "NEP-spin neighbor capacity is insufficient; increase the model neighbor capacity.");
   }

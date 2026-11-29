@@ -15,6 +15,9 @@
 
 /*-----------------------------------------------------------------------------------------------100
 Dump bead data in PIMD-related run
+
+Major contributors:
+  Zheyong Fan: Initial implementation.
 --------------------------------------------------------------------------------------------------*/
 
 #include "dump_beads.cuh"
@@ -22,8 +25,8 @@ Dump bead data in PIMD-related run
 #include "model/box.cuh"
 #include "utilities/common.cuh"
 #include "utilities/error.cuh"
-#include "utilities/gpu_vector.cuh"
 #include "utilities/gpu_macro.cuh"
+#include "utilities/gpu_vector.cuh"
 #include "utilities/read_file.cuh"
 #include <cstring>
 
@@ -156,7 +159,7 @@ void Dump_Beads::end_of_step(
   if ((step + 1) % dump_interval_ != 0)
     return;
 
-  const int num_atoms_total = atom.position_per_atom.size() / 3;
+  const int num_atoms_total = atom.number_of_atoms;
 
   for (int k = 0; k < atom.number_of_beads; ++k) {
 

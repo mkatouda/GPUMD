@@ -16,9 +16,13 @@
 /*----------------------------------------------------------------------------80
 Split a run.in file into sub-run input files according to the deposition
 keyword and perform deposition between consecutive sub-runs.
+
+Major contributors:
+  Benrui Tang: Initial implementation.
 ------------------------------------------------------------------------------*/
 
 #include "deposition.cuh"
+#include "model/atom.cuh"
 #include "model/read_xyz.cuh"
 #include "utilities/error.cuh"
 #include "utilities/nep_io/compact_nep.cuh"
@@ -31,116 +35,10 @@ keyword and perform deposition between consecutive sub-runs.
 #include <fstream>
 #include <iomanip>
 #include <iostream>
-#include <map>
 #include <random>
 #include <sstream>
 #include <string>
 #include <vector>
-
-const std::map<std::string, double> MASS_TABLE{
-  {"H", 1.0080000000},
-  {"He", 4.0026020000},
-  {"Li", 6.9400000000},
-  {"Be", 9.0121831000},
-  {"B", 10.8100000000},
-  {"C", 12.0110000000},
-  {"N", 14.0070000000},
-  {"O", 15.9990000000},
-  {"F", 18.9984031630},
-  {"Ne", 20.1797000000},
-  {"Na", 22.9897692800},
-  {"Mg", 24.3050000000},
-  {"Al", 26.9815385000},
-  {"Si", 28.0850000000},
-  {"P", 30.9737619980},
-  {"S", 32.0600000000},
-  {"Cl", 35.4500000000},
-  {"Ar", 39.9480000000},
-  {"K", 39.0983000000},
-  {"Ca", 40.0780000000},
-  {"Sc", 44.9559080000},
-  {"Ti", 47.8670000000},
-  {"V", 50.9415000000},
-  {"Cr", 51.9961000000},
-  {"Mn", 54.9380440000},
-  {"Fe", 55.8450000000},
-  {"Co", 58.9331940000},
-  {"Ni", 58.6934000000},
-  {"Cu", 63.5460000000},
-  {"Zn", 65.3800000000},
-  {"Ga", 69.7230000000},
-  {"Ge", 72.6300000000},
-  {"As", 74.9215950000},
-  {"Se", 78.9710000000},
-  {"Br", 79.9040000000},
-  {"Kr", 83.7980000000},
-  {"Rb", 85.4678000000},
-  {"Sr", 87.6200000000},
-  {"Y", 88.9058400000},
-  {"Zr", 91.2240000000},
-  {"Nb", 92.9063700000},
-  {"Mo", 95.9500000000},
-  {"Tc", 98},
-  {"Ru", 101.0700000000},
-  {"Rh", 102.9055000000},
-  {"Pd", 106.4200000000},
-  {"Ag", 107.8682000000},
-  {"Cd", 112.4140000000},
-  {"In", 114.8180000000},
-  {"Sn", 118.7100000000},
-  {"Sb", 121.7600000000},
-  {"Te", 127.6000000000},
-  {"I", 126.9044700000},
-  {"Xe", 131.2930000000},
-  {"Cs", 132.9054519600},
-  {"Ba", 137.3270000000},
-  {"La", 138.9054700000},
-  {"Ce", 140.1160000000},
-  {"Pr", 140.9076600000},
-  {"Nd", 144.2420000000},
-  {"Pm", 145},
-  {"Sm", 150.3600000000},
-  {"Eu", 151.9640000000},
-  {"Gd", 157.2500000000},
-  {"Tb", 158.9253500000},
-  {"Dy", 162.5000000000},
-  {"Ho", 164.9303300000},
-  {"Er", 167.2590000000},
-  {"Tm", 168.9342200000},
-  {"Yb", 173.0450000000},
-  {"Lu", 174.9668000000},
-  {"Hf", 178.4900000000},
-  {"Ta", 180.9478800000},
-  {"W", 183.8400000000},
-  {"Re", 186.2070000000},
-  {"Os", 190.2300000000},
-  {"Ir", 192.2170000000},
-  {"Pt", 195.0840000000},
-  {"Au", 196.9665690000},
-  {"Hg", 200.5920000000},
-  {"Tl", 204.3800000000},
-  {"Pb", 207.2000000000},
-  {"Bi", 208.9804000000},
-  {"Po", 210},
-  {"At", 210},
-  {"Rn", 222},
-  {"Fr", 223},
-  {"Ra", 226},
-  {"Ac", 227},
-  {"Th", 232.0377000000},
-  {"Pa", 231.0358800000},
-  {"U", 238.0289100000},
-  {"Np", 237},
-  {"Pu", 244},
-  {"Am", 243},
-  {"Cm", 247},
-  {"Bk", 247},
-  {"Cf", 251},
-  {"Es", 252},
-  {"Fm", 257},
-  {"Md", 258},
-  {"No", 259},
-  {"Lr", 262}};
 
 void Deposition::copy_file(const std::string& in_file, const std::string& out_file)
 {
@@ -153,8 +51,8 @@ void Deposition::copy_file(const std::string& in_file, const std::string& out_fi
   out << in.rdbuf();
 }
 
-static int get_deposit_atom_type(
-  const std::string& token, const std::vector<std::string>& atom_symbols)
+static int
+get_deposit_atom_type(const std::string& token, const std::vector<std::string>& atom_symbols)
 {
   int atom_type = 0;
   if (is_valid_int(token.c_str(), &atom_type)) {
@@ -283,7 +181,8 @@ void Deposition::parse_deposition(const std::vector<std::string>& tokens)
 
     if (direction < 0) {
       if (idx != num_param) {
-        PRINT_INPUT_ERROR("deposit file mode with direction=-1 should not have parameters after the file name.\n");
+        PRINT_INPUT_ERROR(
+          "deposit file mode with direction=-1 should not have parameters after the file name.\n");
       }
       has_file_velocity = false;
     } else {
@@ -296,7 +195,8 @@ void Deposition::parse_deposition(const std::vector<std::string>& tokens)
       has_file_velocity = true;
       ++idx;
       if (idx != num_param) {
-        PRINT_INPUT_ERROR("deposit file mode should not have extra parameters after the velocity.\n");
+        PRINT_INPUT_ERROR(
+          "deposit file mode should not have extra parameters after the velocity.\n");
       }
     }
     read_file_atoms();
@@ -329,8 +229,8 @@ static std::vector<std::pair<std::string, int>> get_property_list(const std::str
   return properties;
 }
 
-static int find_property(
-  const std::vector<std::pair<std::string, int>>& properties, const std::string& name)
+static int
+find_property(const std::vector<std::pair<std::string, int>>& properties, const std::string& name)
 {
   for (const auto& property : properties) {
     if (property.first == name) {
@@ -415,15 +315,16 @@ void Deposition::read_file_atoms()
   std::string raw_line;
   while (std::getline(input, raw_line)) {
     const size_t comment_pos = raw_line.find('#');
-    const std::string line = (comment_pos == std::string::npos) ? raw_line : raw_line.substr(0, comment_pos);
+    const std::string line =
+      (comment_pos == std::string::npos) ? raw_line : raw_line.substr(0, comment_pos);
     std::vector<std::string> tokens = get_tokens(line);
     if (tokens.empty()) {
       continue;
     }
 
     if (tokens.size() != 7 && tokens.size() != 8) {
-      PRINT_INPUT_ERROR(
-        "deposit file should have 7 columns: element x y z vx vy vz (plus an optional mass column).\n");
+      PRINT_INPUT_ERROR("deposit file should have 7 columns: element x y z vx vy vz (plus an "
+                        "optional mass column).\n");
     }
 
     FileAtom fa;
@@ -475,7 +376,8 @@ void Deposition::deposit(const std::string& input_xyz, const std::string& output
 
   const std::vector<std::pair<std::string, int>> properties = get_property_list(comment_line);
   if (properties.empty()) {
-    PRINT_INPUT_ERROR("deposit requires the Properties field in the second line of the xyz file.\n");
+    PRINT_INPUT_ERROR(
+      "deposit requires the Properties field in the second line of the xyz file.\n");
   }
   const int num_group_methods = find_property(properties, "group");
   const bool has_group = num_group_methods > 0;
@@ -561,44 +463,45 @@ void Deposition::deposit(const std::string& input_xyz, const std::string& output
     return has_height_range ? height_min + dist01(rng) * (height_max - height_min) : height_min;
   };
 
-  auto add_atom_line = [&](int atom_type, const double pos[3], const double vel[3],
-                           const double mass) {
-    if (atom_type >= int(atom_symbols.size())) {
-      PRINT_INPUT_ERROR("deposit atom_type exceeds the number of atom types in the potential file.\n");
-    }
-    const std::string symbol = atom_symbols[atom_type];
-
-    std::ostringstream atom_line;
-    atom_line << std::setprecision(10);
-
-    for (size_t p = 0; p < properties.size(); ++p) {
-      const std::string& name = properties[p].first;
-      const int length = properties[p].second;
-      const char* sep = (p == 0) ? "" : " ";
-      if (name == "species") {
-        atom_line << sep << symbol;
-      } else if (name == "pos") {
-        for (int d = 0; d < 3; ++d) {
-          atom_line << ((p == 0 && d == 0) ? "" : " ") << pos[d];
-        }
-      } else if (name == "mass") {
-        atom_line << sep << ((mass > 0.0) ? mass : MASS_TABLE.at(symbol));
-      } else if (name == "vel") {
-        for (int d = 0; d < 3; ++d) {
-          atom_line << ((p == 0 && d == 0) ? "" : " ") << vel[d];
-        }
-      } else if (name == "group") {
-        for (int g = 0; g < length; ++g) {
-          atom_line << ((p == 0 && g == 0) ? "" : " ") << deposited_groups[g];
-        }
-      } else {
-        const std::string error =
-          "deposit does not support the '" + name + "' property in the xyz file.";
-        PRINT_INPUT_ERROR(error.c_str());
+  auto add_atom_line =
+    [&](int atom_type, const double pos[3], const double vel[3], const double mass) {
+      if (atom_type >= int(atom_symbols.size())) {
+        PRINT_INPUT_ERROR(
+          "deposit atom_type exceeds the number of atom types in the potential file.\n");
       }
-    }
-    out << atom_line.str() << "\n";
-  };
+      const std::string symbol = atom_symbols[atom_type];
+
+      std::ostringstream atom_line;
+      atom_line << std::setprecision(10);
+
+      for (size_t p = 0; p < properties.size(); ++p) {
+        const std::string& name = properties[p].first;
+        const int length = properties[p].second;
+        const char* sep = (p == 0) ? "" : " ";
+        if (name == "species") {
+          atom_line << sep << symbol;
+        } else if (name == "pos") {
+          for (int d = 0; d < 3; ++d) {
+            atom_line << ((p == 0 && d == 0) ? "" : " ") << pos[d];
+          }
+        } else if (name == "mass") {
+          atom_line << sep << ((mass > 0.0) ? mass : Atom::default_mass(symbol));
+        } else if (name == "vel") {
+          for (int d = 0; d < 3; ++d) {
+            atom_line << ((p == 0 && d == 0) ? "" : " ") << vel[d];
+          }
+        } else if (name == "group") {
+          for (int g = 0; g < length; ++g) {
+            atom_line << ((p == 0 && g == 0) ? "" : " ") << deposited_groups[g];
+          }
+        } else {
+          const std::string error =
+            "deposit does not support the '" + name + "' property in the xyz file.";
+          PRINT_INPUT_ERROR(error.c_str());
+        }
+      }
+      out << atom_line.str() << "\n";
+    };
 
   if (has_file) {
     for (const auto& fa : file_atoms) {
@@ -665,8 +568,7 @@ void Deposition::initialize(const RunInput& run_input)
 
 RunInput Deposition::prepare_subrun(int run_idx)
 {
-  printf(
-    "Running sub-run %d / %d.\n", run_idx + 1, num_subruns);
+  printf("Running sub-run %d / %d.\n", run_idx + 1, num_subruns);
   fflush(stdout);
 
   std::ofstream out("run.in");
@@ -684,7 +586,7 @@ RunInput Deposition::prepare_subrun(int run_idx)
   }
 
   if (run_idx > 0) {
-    const int previous_index = has_vel ? run_idx: (run_idx - 1);
+    const int previous_index = has_vel ? run_idx : (run_idx - 1);
     std::string previous_xyz = "deposited_" + std::to_string(previous_index) + ".xyz";
     deposit(previous_xyz, "model.xyz");
   }
@@ -692,7 +594,4 @@ RunInput Deposition::prepare_subrun(int run_idx)
   return RunInput(subrun_lines[run_idx]);
 }
 
-bool Deposition::has_deposition(const RunInput& run_input)
-{
-  return run_input.contains("deposit");
-}
+bool Deposition::has_deposition(const RunInput& run_input) { return run_input.contains("deposit"); }

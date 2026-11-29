@@ -11,11 +11,16 @@
    <https://www.gnu.org/licenses/>.
 */
 
+/*----------------------------------------------------------------------------80
+Major contributors:
+  Zheyong Fan: Initial implementation.
+------------------------------------------------------------------------------*/
+
 #include "compact_nep.cuh"
-#include "utilities/error.cuh"
 #include "nep_file.cuh"
 #include "nep_model_file.cuh"
 #include "nep_spin_model_file.cuh"
+#include "utilities/error.cuh"
 #include "utilities/read_file.cuh"
 #include "utilities/run_input.cuh"
 #include <algorithm>
@@ -30,8 +35,7 @@
 #endif
 #include <vector>
 
-struct CompactPotentialFile
-{
+struct CompactPotentialFile {
   std::string original;
   std::string compact;
   float rc_radial;
@@ -251,12 +255,6 @@ void prepare_compact_nep_files(
     printf("    type %d = %s.\n", n, compact_species[n].c_str());
   }
   printf("    Atom type indices in run.in refer to the active atom types above.\n");
-}
-
-void prepare_compact_nep_files(const std::vector<std::string>& atom_symbols)
-{
-  RunInput run_input("run.in");
-  prepare_compact_nep_files(atom_symbols, run_input);
 }
 
 std::string get_compact_nep_filename(const std::string& filename)

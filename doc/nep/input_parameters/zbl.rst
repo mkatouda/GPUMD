@@ -2,10 +2,10 @@
 .. index::
    single: zbl (keyword in nep.in)
 
-:attr:`zbl`
+``zbl``
 ===========
 
-This keyword can be used to spline the pair potential to the universal :term:`ZBL` potential [Ziegler1985]_ at short distances.
+This keyword adds the universal :term:`ZBL` potential [Ziegler1985]_ to the :term:`NEP` energy at short distances.
 This is useful, for example, for models to be used in simulations of ion irradiation or extreme compression, when the interatomic distances can become very short.
 
 Syntax
@@ -18,8 +18,9 @@ Syntax
 Parameters
 ----------
 
-Here, :attr:`<cutoff>` is a real number that specifies the "outer" cutoff :math:`r_\mathrm{c}^\mathrm{ZBL-outer}`, beyond which the :term:`ZBL` potential is zero.
-The "inner" cutoff of the :term:`ZBL` potential, below which value the pair interaction is completely given by the :term:`ZBL` potential, is fixed to half of the outer cutoff, :math:`r_\mathrm{c}^\mathrm{ZBL-inner} = r_\mathrm{c}^\mathrm{ZBL-outer} /2`, which we have empirically found to be a reasonable choice.
+Here, ``<cutoff>`` is a real number that specifies the "outer" cutoff :math:`r_\mathrm{c}^\mathrm{ZBL-outer}`, beyond which the :term:`ZBL` potential is zero.
+The "inner" cutoff, below which the :term:`ZBL` contribution is applied in full, is fixed to half of the outer cutoff, :math:`r_\mathrm{c}^\mathrm{ZBL-inner} = r_\mathrm{c}^\mathrm{ZBL-outer} /2`, which we have empirically found to be a reasonable choice.
+Between the inner and outer cutoffs, the :term:`ZBL` contribution is smoothly switched off.
 
 When this keyword is absent, the :term:`ZBL` potential will not be enabled and the value of :math:`r_\mathrm{c}^\mathrm{ZBL-outer}` is irrelevant.
 
@@ -36,7 +37,7 @@ Flexible ZBL parameters are supported by ordinary NEP (``model nep``, including 
 and by the charge models ``qnep1``, ``qnep2``, and ``qnep3``, with or without :ref:`charge_transfer <kw_charge_transfer>`.
 They can be used in ``nep``, in ``gpumd``, and with :ref:`multi_replica <kw_multi_replica>`.
 To use them, enable this keyword
-and provide a ``zbl.in`` file in the working directory; the :attr:`<cutoff>`
+and provide a ``zbl.in`` file in the working directory; the ``<cutoff>``
 parameter is still needed but will not be used. The models ``nep_dipole``, ``nep_polarizability``,
 NEP-spin, ``nep_vdw``, ``qnep3_vdw`` (``nep_charge_vdw``), and ``tnep`` reject flexible
 ZBL. Flexible ZBL cannot be combined with :ref:`use_typewise_cutoff_zbl <kw_use_typewise_cutoff_zbl>`.

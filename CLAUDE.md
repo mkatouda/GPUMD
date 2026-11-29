@@ -174,6 +174,8 @@ After `check_stability` (DR-008) and the thermostat `seed` token (DR-009, VER-00
 `compute_msd` ones), 641 skipped; `run_regression.py --suite full` against the pre-change develop: 220 passed, 37 failed, all in the non-deterministic set above. Both are opt-in
 (no keyword, no change). `check_stability` cost (idle GPU, interval 100, four criteria): +1.4 % at 256 atoms, +0.02 % at 39 304 atoms; HIP is not built.
 
+After the second upstream merge (a0555f0d, 2026-11-29, includes upstream's D3(0), ADR-0009, VER-0042): `run_regression.py --suite full` against the pre-merge `develop` (both built with `-DDEBUG`) gave 256 passed, 1 failed (`replicate_after_run`, an upstream stdout typo fix), relations 25/25; no known non-deterministic case failed in that run. `pytest -m "not slow"` with calorine master: 1575 passed, 10 failed before the D3 test update (7 `compute_msd`, 3 `test_dftd3_zero.py`), `test_dftd3_zero.py` 85 passed after it. D3(0) now follows upstream (single-precision CN); the `pbe:graphite` virial bound is 1.5e-5 eV (ADR-0009).
+
 ## Test execution policy
 
 Tests longer than a few minutes are marked `slow` (pytest) and excluded from the

@@ -16,6 +16,7 @@
 #pragma once
 #include "model/box.cuh"
 #include "model/group.cuh"
+#include "utilities/gpu_scan.cuh"
 #include "utilities/gpu_vector.cuh"
 
 void find_cell_list(
@@ -23,6 +24,7 @@ void find_cell_list(
   const int* num_bins,
   Box& box,
   const GPU_Vector<double>& position_per_atom,
+  GPU_Exclusive_Scan& scan,
   GPU_Vector<int>& cell_count,
   GPU_Vector<int>& cell_count_sum,
   GPU_Vector<int>& cell_contents);
@@ -34,6 +36,7 @@ void find_neighbor(
   Box& box,
   const GPU_Vector<int>& type,
   const GPU_Vector<double>& position_per_atom,
+  GPU_Exclusive_Scan& scan,
   GPU_Vector<int>& cell_count,
   GPU_Vector<int>& cell_count_sum,
   GPU_Vector<int>& cell_contents,
@@ -50,6 +53,7 @@ void find_neighbor_ilp(
   const int* group_label,
   const GPU_Vector<int>& type,
   const GPU_Vector<double>& position_per_atom,
+  GPU_Exclusive_Scan& scan,
   GPU_Vector<int>& cell_count,
   GPU_Vector<int>& cell_count_sum,
   GPU_Vector<int>& cell_contents,
@@ -67,14 +71,15 @@ void find_neighbor_SW(
   const int* group_label,
   const GPU_Vector<int>& type,
   const GPU_Vector<double>& position_per_atom,
+  GPU_Exclusive_Scan& scan,
   GPU_Vector<int>& cell_count,
   GPU_Vector<int>& cell_count_sum,
   GPU_Vector<int>& cell_contents,
   GPU_Vector<int>& NN,
   GPU_Vector<int>& NL);
 
-static __device__ void get_neighbor_cell_offset_range(
-  const int pbc, const int num_bins, int& begin, int& end)
+static __device__ void
+get_neighbor_cell_offset_range(const int pbc, const int num_bins, int& begin, int& end)
 {
   if (pbc) {
     const int count = num_bins < 5 ? num_bins : 5;
@@ -156,18 +161,19 @@ public:
   int get_capacity() const;
   void find_neighbor_global(
     const double rc,
-    Box& box, 
-    const GPU_Vector<int>& type, 
+    Box& box,
+    const GPU_Vector<int>& type,
     const GPU_Vector<double>& position_per_atom);
   void find_local_neighbor_from_global(
     const double rc,
-    Box& box, 
+    Box& box,
     const GPU_Vector<double>& position_per_atom,
     GPU_Vector<int>& NN_local,
     GPU_Vector<int>& NL_local);
 
 private:
-  double skin = 1.0;              // skin distance
+  double skin = 1.0; // skin distance
+  GPU_Exclusive_Scan cell_scan_;
   GPU_Vector<int> cell_count;     // for cell list
   GPU_Vector<int> cell_count_sum; // for cell list
   GPU_Vector<int> cell_contents;  // for cell list
@@ -175,8 +181,7 @@ private:
   int check_atom_distance(Box& box, const double* x, const double* y, const double* z);
 };
 
-struct NeighborRequirement
-{
+struct NeighborRequirement {
   double rc;
   double skin;
   int num_atoms;
@@ -188,10 +193,7 @@ class NeighborManager
 public:
   NeighborManager();
   void initialize(const double rc, const int num_atoms, const int num_neighbors);
-  void update(
-    Box& box,
-    const GPU_Vector<int>& type,
-    const GPU_Vector<double>& position_per_atom);
+  void update(Box& box, const GPU_Vector<int>& type, const GPU_Vector<double>& position_per_atom);
   const GPU_Vector<int>& get_candidate_NN() const;
   const GPU_Vector<int>& get_candidate_NL() const;
   void set_candidate_capacity(const int capacity);

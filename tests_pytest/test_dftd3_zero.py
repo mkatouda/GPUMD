@@ -56,6 +56,10 @@ def slow_model(func):
 REL_CAP = 2e-6        # energy and virial: fraction of |E_D3| / max|Virial_ref| (ADR-0002)
 FORCE_CAP = 1e-5      # eV/A
 FLOORS = dict(energy=2e-6, force=1e-6, virial=2e-5)
+# ADR-0009 (human decision 2026-11-29): D3(0) uses the single-precision CN kernel like BJ (as upstream).
+# The virial of pbe:graphite then differs from simple-dftd3 by 0.95e-5 to 1.01e-5 eV (about 2.1e-6
+# relative, 1.07 to 1.12 x REL_CAP); the accepted bound is 1.5e-5 eV. No other case changes.
+ACCEPTED_VIRIAL_BOUND = {'pbe:graphite': 1.5e-5}
 # PROVISIONAL baselines (|dE| eV, max|dF| eV/A, max|dVirial| eV): the BJ values of test_dftd3_reference.py
 BJ_BASELINE = {
     'benzene_dimer': (3.72e-07, 2.82e-08, 3.40e-07),
@@ -115,6 +119,8 @@ def tolerance(key, quantity):
     cap = {'energy': REL_CAP * abs(ref['energy']),
            'force': FORCE_CAP,
            'virial': REL_CAP * float(np.abs(np.array(ref['virial'])).max())}[quantity]
+    if quantity == 'virial' and key in ACCEPTED_VIRIAL_BOUND:
+        return ACCEPTED_VIRIAL_BOUND[key]
     index = ['energy', 'force', 'virial'].index(quantity)
     baseline = BJ_BASELINE.get(ref['case'], (0.0, 0.0, 0.0))[index]
     return min(cap, max(2 * baseline, FLOORS[quantity]))
@@ -218,7 +224,7 @@ def test_functional_unsupported_for_zero_names_damping_and_functional(functional
     result = run_input(tmp_path, water, f'dftd3 {functional} 12 6 zero')
     out = combined_output(result)
     assert result.returncode != 0, 'must not silently fall back to BJ damping'
-    assert functional in out and 'zero' in out.lower() and 'not supported' in out, out[-500:]
+    assert functional in out and 'zero' in out.lower() and 'does not support' in out, out[-500:]
 
 
 @fast_model

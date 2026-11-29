@@ -15,6 +15,9 @@
 
 /*----------------------------------------------------------------------------80
 Run simulation according to the inputs in the run.in file.
+
+Major contributors:
+  Zheyong Fan: Initial implementation.
 ------------------------------------------------------------------------------*/
 
 #include "cohesive.cuh"
@@ -31,12 +34,13 @@ Run simulation according to the inputs in the run.in file.
 #include "replicate.cuh"
 #include "run.cuh"
 #include "utilities/error.cuh"
-#include "utilities/nep_io/compact_nep.cuh"
 #include "utilities/gpu_macro.cuh"
+#include "utilities/nep_io/compact_nep.cuh"
 #include "utilities/read_file.cuh"
 #include "utilities/run_input.cuh"
 #include "velocity.cuh"
 #include <chrono>
+#include <cmath>
 
 static __global__ void gpu_find_largest_v2(
   int N, int number_of_rounds, double* g_vx, double* g_vy, double* g_vz, double* g_v2_max)
@@ -106,8 +110,7 @@ static void calculate_time_step(
   }
 }
 
-static bool parse_initial_replicate(
-  const RunInput& run_input, int replicate_size[3])
+static bool parse_initial_replicate(const RunInput& run_input, int replicate_size[3])
 {
   for (const auto& line : run_input.lines()) {
     if (line.tokens.empty()) {
@@ -131,13 +134,7 @@ Run::Run(const RunInput& run_input)
 
   has_replicate_ = parse_initial_replicate(run_input, replicate_size_);
 
-  initialize_position(
-    run_input,
-    has_velocity_in_xyz,
-    number_of_types,
-    box,
-    group,
-    atom);
+  initialize_position(run_input, has_velocity_in_xyz, number_of_types, box, group, atom);
   first_potential_filename_ = get_first_potential_filename(run_input);
 
   if (has_replicate_) {
@@ -148,8 +145,7 @@ Run::Run(const RunInput& run_input)
     PRINT_INPUT_ERROR("Number of atoms should >= 2.");
   }
 
-  velocity.initialize_cpu(
-    has_velocity_in_xyz, 300, atom, false, 123);
+  velocity.initialize_cpu(has_velocity_in_xyz, 300, atom, false, 123);
 
   if (has_velocity_in_xyz) {
     printf("Initialized velocities with data in model.xyz.\n");
@@ -181,8 +177,7 @@ void Run::execute_run_in(const RunInput& run_input)
       if (tokens.size() >= 2 && tokens[0] == "potential") {
         tokens[1] = get_compact_nep_filename(tokens[1]);
       }
-      if (has_replicate_ && first_effective_command &&
-          tokens[0] == "replicate") {
+      if (has_replicate_ && first_effective_command && tokens[0] == "replicate") {
         first_effective_command = false;
         continue;
       }
@@ -200,7 +195,6 @@ void Run::execute_run_in(const RunInput& run_input)
   printf("Finished executing the commands in run.in.\n");
   fflush(stdout);
   print_line_2();
-
 }
 
 void Run::compute_force()
@@ -290,8 +284,7 @@ void Run::perform_a_run(const int number_of_steps)
   printf("Speed of this run = %g atom*step/second.\n", run_speed);
   print_line_2();
 
-  measure.post_run(
-    atom, box, integrate, number_of_steps, time_step, integrate.get_temperature2());
+  measure.post_run(atom, box, integrate, number_of_steps, time_step, integrate.get_temperature2());
 
   integrate.finalize(atom, box);
   velocity.finalize();
@@ -299,8 +292,7 @@ void Run::perform_a_run(const int number_of_steps)
   max_distance_per_step = 0.0;
 }
 
-void Run::parse_one_keyword(
-  const std::vector<std::string>& tokens, const RunInput& run_input)
+void Run::parse_one_keyword(const std::vector<std::string>& tokens, const RunInput& run_input)
 {
   if (tokens[0] == "replicate") {
     PRINT_INPUT_ERROR("replicate must be the first effective command.");
@@ -432,12 +424,7 @@ void Run::parse_velocity(const std::vector<std::string>& tokens)
     }
   }
 
-  velocity.initialize_cpu(
-    has_velocity_in_xyz,
-    initial_temperature,
-    atom,
-    use_seed,
-    seed);
+  velocity.initialize_cpu(has_velocity_in_xyz, initial_temperature, atom, use_seed, seed);
   atom.velocity_per_atom.copy_from_host(atom.cpu_velocity_per_atom.data());
   if (!has_velocity_in_xyz) {
     printf("Initialized velocities with input T = %g K.\n", initial_temperature);
@@ -611,11 +598,23 @@ void Run::parse_change_box(const std::vector<std::string>& tokens)
   printf("    in zz by %g A.\n", deformation_matrix[2][2]);
   printf("    in yz and zy by strain %g.\n", deformation_matrix[1][2]);
   printf("    in xz and zx by strain %g.\n", deformation_matrix[0][2]);
-  printf("    in xy and yz by strain %g.\n", deformation_matrix[0][1]);
+  printf("    in xy and yx by strain %g.\n", deformation_matrix[0][1]);
 
   for (int d = 0; d < 3; ++d) {
-    deformation_matrix[d][d] =
-      (box.cpu_h[d * 3 + d] + deformation_matrix[d][d]) / box.cpu_h[d * 3 + d];
+    const double delta = deformation_matrix[d][d];
+    const double diagonal = box.cpu_h[d * 3 + d];
+    if (delta == 0.0) {
+      deformation_matrix[d][d] = 1.0;
+    } else {
+      if (diagonal == 0.0) {
+        PRINT_INPUT_ERROR(
+          "change_box cannot apply a nonzero increment to a zero diagonal box component.");
+      }
+      deformation_matrix[d][d] = (diagonal + delta) / diagonal;
+      if (!std::isfinite(deformation_matrix[d][d])) {
+        PRINT_INPUT_ERROR("change_box deformation matrix must be finite.");
+      }
+    }
   }
 
   printf("    Deformation matrix =\n");
@@ -636,23 +635,31 @@ void Run::parse_change_box(const std::vector<std::string>& tokens)
     printf("\n");
   }
 
-  double h_old[9];
-  for (int i = 0; i < 9; ++i) {
-    h_old[i] = box.cpu_h[i];
-  }
-
+  Box new_box;
   for (int r = 0; r < 3; ++r) {
     for (int c = 0; c < 3; ++c) {
       double tmp = 0.0;
       for (int k = 0; k < 3; ++k) {
-        tmp += deformation_matrix[r][k] * h_old[k * 3 + c];
+        tmp += deformation_matrix[r][k] * box.cpu_h[k * 3 + c];
       }
-      box.cpu_h[r * 3 + c] = tmp;
+      new_box.cpu_h[r * 3 + c] = tmp;
     }
   }
-  box.get_inverse();
+  const double volume = new_box.get_volume();
+  if (!std::isfinite(volume) || volume == 0.0) {
+    PRINT_INPUT_ERROR("change_box cell volume must be finite and nonzero.");
+  }
+  new_box.get_inverse();
+  for (int n = 9; n < 18; ++n) {
+    if (!std::isfinite(new_box.cpu_h[n])) {
+      PRINT_INPUT_ERROR("change_box inverse cell matrix must be finite.");
+    }
+  }
+  for (int n = 0; n < 18; ++n) {
+    box.cpu_h[n] = new_box.cpu_h[n];
+  }
 
-  const int number_of_atoms = atom.position_per_atom.size() / 3;
+  const int number_of_atoms = atom.number_of_atoms;
   gpu_deform_atom<<<(number_of_atoms - 1) / 128 + 1, 128>>>(
     number_of_atoms,
     deformation_matrix[0][0],

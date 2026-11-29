@@ -17,17 +17,17 @@
 
 #include "ensemble_bdp_replica.cuh"
 #include "force/replica/replica_force.cuh"
+#include "gpu_stream.cuh"
 #include "model/atom.cuh"
 #include "model/box.cuh"
 #include "model/group.cuh"
 #include "utilities/error.cuh"
 #include "utilities/gpu_pinned_vector.cuh"
-#include "utilities/gpu_stream.cuh"
 #include <condition_variable>
 #include <cstdio>
 #include <fstream>
-#include <istream>
 #include <functional>
+#include <istream>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -41,6 +41,7 @@ namespace replica
 {
 
 class Replica_Batch;
+class SCR_Barostat;
 
 struct Replica_Slot {
   Replica_Slot(int replica_id, int device_id);
@@ -61,6 +62,7 @@ struct Replica_Slot {
   std::vector<Group> group;
   GPU_Vector<double> thermo;
   std::unique_ptr<Ensemble_BDP_Replica> thermostat;
+  std::unique_ptr<SCR_Barostat> barostat; // only for NPT replica modes
   GPU_Pinned_Vector<double> host_thermo;
 };
 
@@ -68,12 +70,9 @@ bool values_match(double first, double second);
 bool file_has_content(const std::string& filename);
 std::string trim_left(const std::string& value);
 unsigned long long hash_file(const std::string& filename);
-bool extract_quoted_value(
-  const std::string& line, const std::string& key, std::string& value);
-bool extract_token_value(
-  const std::string& line, const std::string& key, std::string& value);
-void validate_xyz_box(
-  const std::string& comment, const Box& reference, const char* mode);
+bool extract_quoted_value(const std::string& line, const std::string& key, std::string& value);
+bool extract_token_value(const std::string& line, const std::string& key, std::string& value);
+void validate_xyz_box(const std::string& comment, const Box& reference, const char* mode);
 
 // Replica restart xyz files store velocities as vel in A/fs. Older files with
 // an additional vel_natural property are accepted, using that internal-unit value.
@@ -102,6 +101,13 @@ void parse_replicas_option(
   const char* mode,
   int& replicas,
   int& replicas_per_gpu);
+struct Replica_XYZ_Fields {
+  bool mass = false;
+  bool force = false;
+  bool potential = false;
+  bool virial = false;
+};
+
 // dump_xyz -1 group interval filename [velocity], the velocity only if allowed.
 void parse_dump_xyz(
   const std::vector<std::string>& dump_command,
@@ -109,7 +115,8 @@ void parse_dump_xyz(
   bool allow_velocity,
   int& dump_interval,
   std::string& dump_prefix,
-  bool& dump_velocity);
+  bool& dump_velocity,
+  Replica_XYZ_Fields* fields = nullptr);
 unsigned int draw_internal_seed();
 // One NEP or qNEP potential; kspace_method becomes "none" for NEP. Returns the file hash.
 unsigned long long validate_potential(
@@ -148,12 +155,15 @@ void write_restart_xyz(
   const Atom& source_atom,
   const std::string& fields);
 // Checks the atom count and the box of a restart xyz and returns its comment line.
+// With restored_box (NPT), the orthogonal box is read from the file instead of
+// being required to match model.xyz.
 std::string read_restart_xyz_header(
   std::ifstream& input,
   const std::string& filename,
   const Atom& source_atom,
   const Box& source_box,
-  const char* what);
+  const char* what,
+  Box* restored_box = nullptr);
 // The atoms of a replica restart xyz, into atom.cpu_position_per_atom and cpu_velocity_per_atom.
 void read_restart_xyz_atoms(
   std::istream& input,
@@ -193,10 +203,8 @@ public:
 
   void save(Replica_Slot& slot);
   void restore(Replica_Slot& slot);
-  void copy_position_to_host(
-    GPU_Pinned_Vector<double>& host_position, Replica_Slot& slot);
-  void copy_position_from_host(
-    const GPU_Pinned_Vector<double>& host_position, Replica_Slot& slot);
+  void copy_position_to_host(GPU_Pinned_Vector<double>& host_position, Replica_Slot& slot);
+  void copy_position_from_host(const GPU_Pinned_Vector<double>& host_position, Replica_Slot& slot);
 
   const GPU_Vector<double>& position() const { return position_; }
   GPU_Vector<double>& position() { return position_; }
@@ -278,10 +286,8 @@ private:
   void report_batches() const;
   void compute_force(Device_Context& device, Replica_Slot& slot);
   void worker_loop(Device_Context& device);
-  void advance_device(
-    Device_Context& device,
-    const std::vector<unsigned char>& active_slots,
-    int steps);
+  void
+  advance_device(Device_Context& device, const std::vector<unsigned char>& active_slots, int steps);
   void advance(const std::vector<unsigned char>& active_replicas, int steps);
   void compute_forces(const std::vector<unsigned char>& active_replicas);
 };

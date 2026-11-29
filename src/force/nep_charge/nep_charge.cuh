@@ -16,12 +16,12 @@
 #pragma once
 #include "force/dftd2.cuh"
 #include "force/dftd3/dftd3.cuh"
+#include "force/ewald.cuh"
 #include "force/neighbor.cuh"
 #include "force/potential.cuh"
+#include "force/pppm.cuh"
 #include "utilities/common.cuh"
 #include "utilities/gpu_vector.cuh"
-#include "force/ewald.cuh"
-#include "force/pppm.cuh"
 
 class RunInput;
 

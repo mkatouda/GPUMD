@@ -13,14 +13,19 @@
     along with GPUMD.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-// GENERATED from d3zero_tables.inc (VER-0023, gen_d3zero_tables.py from dftd3-lib commit
-// 3c99ee981266548a37588abe3a6f5cb56092d51a, lib/core.f90) -- DO NOT EDIT BY HAND.
-// Only change relative to the .inc: values written as float literals, and functional names
-// without '-' (the spelling of the BJ table; "b-p" is "bp86"). Included by dftd3.cu only.
+/*----------------------------------------------------------------------------80
+Parameters of DFT-D3 with zero damping, D3(0):
+  pair radii R0 (r0ab) and functional parameters (s6, sr6, s8, sr8).
+
+Major contributors:
+  Michio Katouda: initial implementation.
+------------------------------------------------------------------------------*/
 #pragma once
 
+namespace
+{
 // D3(0) pair radii R0 in Angstrom, packed lower triangle: index(i, j) = i * (i + 1) / 2 + j for
-// 0-based element indices i >= j (Z = i + 1), Z = 1..94. Only Z <= 86 is used (DR-003 D5).
+// 0-based element indices i >= j (Z = i + 1), Z = 1..94. Only Z <= 86 (H-Rn) is used.
 __constant__ float d3zero_r0ab[4465] = {
   2.1823f, 1.8547f, 1.7347f, 2.9086f, 2.5732f, 3.4956f, 2.3550f, 2.5095f, 2.9802f, 3.0982f, 2.5141f,
   2.3917f, 2.9977f, 2.9484f, 3.2160f, 2.4492f, 2.2527f, 3.1933f, 3.0214f, 2.9531f, 2.9103f, 2.3667f,
@@ -430,8 +435,6 @@ __constant__ float d3zero_r0ab[4465] = {
   4.1276f, 3.9782f, 4.5097f, 4.6769f, 4.5158f, 4.3291f, 4.3609f, 4.3462f, 4.3265f, 4.4341f,
 };
 
-// D3(0) functional parameters (def2-QZVP variant): name, s6, sr6, s8, sr8 (alpha6 = 14,
-// alpha8 = 16).
 struct D3ZeroParam {
   const char* name;
   float s6, sr6, s8, sr8;
@@ -487,3 +490,5 @@ static const D3ZeroParam D3ZERO_PARAMS[D3ZERO_NUM_PARAMS] = {
   {"m06hf", 1.0f, 1.446f, 0.000f, 1.0f},
   {"hcth120", 1.0f, 1.221f, 1.206f, 1.0f},
 };
+
+} // namespace

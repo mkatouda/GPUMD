@@ -263,8 +263,16 @@ Actions
      - Compute the mean-square displacement (:term:`MSD`)
      - No
      - No
+   * - :ref:`compute_cmass <kw_compute_cmass>`
+     - Compute the center of mass
+     - No
+     - No
    * - :ref:`compute_rdf <kw_compute_rdf>`
      - Compute the radial distribution function (:term:`RDF`)
+     - No
+     - No
+   * - :ref:`compute_xrd <kw_compute_xrd>`
+     - Compute kinematic X-ray diffraction intensities
      - No
      - No
    * - :ref:`compute_shc <kw_compute_shc>`

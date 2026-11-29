@@ -13,27 +13,18 @@
     along with GPUMD.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+/*----------------------------------------------------------------------------80
+Major contributors:
+  Shuning Pan: Initial implementation.
+  Zheyong Fan: Corrected shock profiles for noninteger bin widths.
+------------------------------------------------------------------------------*/
+
 #include "dump_shock_nemd.cuh"
 #include "utilities/gpu_macro.cuh"
 #include <cstring>
 
 namespace
 {
-#if defined(__CUDA_ARCH__) && (__CUDA_ARCH__ < 600)
-static __device__ __inline__ double atomicAdd(double* address, double val)
-{
-  unsigned long long* address_as_ull = (unsigned long long*)address;
-  unsigned long long old = *address_as_ull, assumed;
-  do {
-    assumed = old;
-    old =
-      atomicCAS(address_as_ull, assumed, __double_as_longlong(val + __longlong_as_double(assumed)));
-
-  } while (assumed != old);
-  return __longlong_as_double(old);
-}
-#endif
-
 static __global__ void gpu_com(
   int N,
   double bin_size,

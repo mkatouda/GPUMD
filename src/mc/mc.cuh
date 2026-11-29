@@ -28,7 +28,6 @@ class Atom;
 class MC : public Action
 {
 public:
-  MC(void);
   MC(
     const std::vector<std::string>& tokens,
     std::vector<Group>& group,
@@ -37,8 +36,6 @@ public:
 
   std::unique_ptr<MC_Ensemble> mc_ensemble;
 
-  void initialize(void);
-  void finalize(void);
   void compute(int step, int num_steps, Atom& atom, Box& box, std::vector<Group>& group);
 
   void parse_mc(
@@ -66,7 +63,6 @@ public:
     Force& force) override;
 
 private:
-  bool do_mcmd = false;
   int number_of_steps_run = 0;
   int num_steps_md = 0;
   int num_steps_mc = 0;
@@ -82,12 +78,8 @@ private:
   std::vector<double> mu_or_phi;
 
   void parse_group(
-    const std::vector<std::string>& tokens,
-    std::vector<Group>& groups,
-    int num_param_before_group);
+    const std::vector<std::string>& tokens, std::vector<Group>& groups, int num_param_before_group);
   void check_species_canonical(std::vector<Group>& groups, Atom& atom);
-  void check_species_sgc(
-    std::vector<Group>& groups,
-    Atom& atom,
-    const std::string& potential_file_name);
+  void
+  check_species_sgc(std::vector<Group>& groups, Atom& atom, const std::string& potential_file_name);
 };

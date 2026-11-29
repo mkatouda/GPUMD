@@ -14,7 +14,6 @@
 */
 
 #pragma once
-#include "force/nep_spin/spin_storage.cuh"
 #include "main_nep/common/energy_difference.cuh"
 #include "main_nep/common/nep_batch_data.cuh"
 #include "main_nep/common/nep_common.cuh"
@@ -25,6 +24,7 @@
 #include "main_nep/common/nep_training.cuh"
 #include "main_nep/dataset.cuh"
 #include "main_nep/potential.cuh"
+#include "utilities/nep_spin/spin_storage.cuh"
 #include <memory>
 #include <set>
 
@@ -99,7 +99,7 @@ private:
   std::vector<Dataset> response_set;
   std::vector<std::unique_ptr<Spin_Data>> response_data;
   std::vector<float> fitness_mforce, fitness_tau, fitness_response;
-  NEP_Energy_Loss energy_loss;
+  std::vector<float> fitness_energy, fitness_force, fitness_virial, fitness_ediff;
   EnergyDifference energy_difference;
   NEP_Neighbor neighbor[16];
   NEP_Descriptor_Parameters paramb;
@@ -125,7 +125,8 @@ private:
     float* moments,
     float* descriptors,
     double* wide_spin_descriptors,
-    const double* wide_radial);
+    const double* wide_radial,
+    nep_spin::ProjectionView forward);
   SpinDescriptorFunction spin_descriptor_jit_ = nullptr;
   using SpinForceFunction = void (*)(
     int atom_count,
@@ -146,7 +147,8 @@ private:
     double* force,
     double* mforce,
     double* virial,
-    const double* wide_radial);
+    const double* wide_radial,
+    nep_spin::ProjectionView transpose);
   SpinForceFunction spin_force_jit_ = nullptr;
   void initialize_spin_compiled(const Spin_Parameters&);
   void initialize(Spin_Parameters&, int, int);
@@ -160,10 +162,13 @@ private:
   void initialize_additional_outputs(Dataset&, int);
   void find_additional_force(Spin_Parameters&, Dataset&, int);
   float response_loss(int);
+  NEP_Energy_Error get_energy_error(Dataset&, bool is_train, int batch);
+  void write_predictions(const char*, const std::vector<std::pair<Dataset*, int>>&);
   void write_magnetic_predictions(const char*, const std::vector<std::pair<Dataset*, int>>&);
   struct Spin_Workspace {
     nep_spin::Storage spin_layout;
     GPU_Vector<int> spin_type_active;
+    GPU_Vector<Spin_Walls> spin_walls;
     GPU_Vector<float> spin_cutoff_pair;
     GPU_Vector<float> spin_moments;
     GPU_Vector<double> wide_spin_descriptors, wide_radial;

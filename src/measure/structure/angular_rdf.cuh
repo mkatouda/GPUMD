@@ -18,6 +18,7 @@
 #include "model/atom.cuh"
 #include "model/box.cuh"
 #include "model/group.cuh"
+#include "utilities/gpu_scan.cuh"
 #include "utilities/gpu_vector.cuh"
 #include <string>
 #include <vector>
@@ -45,10 +46,7 @@ public:
   int atom_id1_[6] = {-1, -1, -1, -1, -1, -1};
   int atom_id2_[6] = {-1, -1, -1, -1, -1, -1};
 
-  AngularRDF(
-    const std::vector<std::string>& tokens,
-    Box& box,
-    const int number_of_types);
+  AngularRDF(const std::vector<std::string>& tokens, Box& box, const int number_of_types);
 
   virtual void pre_run(
     const int number_of_steps,
@@ -58,7 +56,7 @@ public:
     Atom& atom,
     Box& box,
     Force& force);
-  
+
   virtual void end_of_step(
     const int number_of_steps,
     int step,
@@ -72,7 +70,7 @@ public:
     GPU_Vector<double>& thermo,
     Atom& atom,
     Force& force);
-  
+
   virtual void post_run(
     Atom& atom,
     Box& box,
@@ -81,10 +79,7 @@ public:
     const double time_step,
     const double temperature);
 
-  void parse(
-    const std::vector<std::string>& tokens,
-    Box& box,
-    const int number_of_types);
+  void parse(const std::vector<std::string>& tokens, Box& box, const int number_of_types);
 
 private:
   int num_atoms_;
@@ -103,6 +98,7 @@ private:
   GPU_Vector<double> rdf_g_;
   GPU_Vector<double> radial_;
   GPU_Vector<double> theta_;
+  GPU_Exclusive_Scan cell_scan_;
   GPU_Vector<int> cell_count;
   GPU_Vector<int> cell_count_sum;
   GPU_Vector<int> cell_contents;
