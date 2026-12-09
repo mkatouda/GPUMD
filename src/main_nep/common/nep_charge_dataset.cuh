@@ -44,6 +44,8 @@ public:
   void construct(const Dataset& dataset, const std::vector<NEP_Charge_Labels>& labels);
   std::vector<float> get_rmse_charge(NEP_Charge_Parameters& para, Dataset& dataset, int device_id);
   std::vector<float> get_rmse_bec(NEP_Charge_Parameters& para, Dataset& dataset, int device_id);
+  // RMSE of the BEC deviation from the per-structure, per-element mean (lambda_z_dev)
+  std::vector<float> get_rmse_bec_dev(NEP_Charge_Parameters& para, Dataset& dataset, int device_id);
 };
 
 void copy_nep_charge_predictions(NEP_Charge_Dataset& data, bool has_bec);

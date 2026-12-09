@@ -21,6 +21,7 @@ class NEP_Charge_Parameters : public NEP_Energy_Parameters
 public:
   float lambda_q = 0.1f;
   float lambda_z = 0.5f;
+  float lambda_z_dev = 0.0f; // weight of the BEC deviation loss; 0 = off
   bool has_bec = false;
   int charge_mode = 0;
   int flip_charge = 0;
@@ -33,4 +34,5 @@ private:
   void parse_lambda_q(const char** param, int num_param);
   void parse_lambda_z(const char** param, int num_param);
   void parse_charge_transfer(const char** param, int num_param);
+  void parse_lambda_z_dev(const char** param, int num_param);
 };

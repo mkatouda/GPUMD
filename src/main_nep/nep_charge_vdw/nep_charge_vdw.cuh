@@ -126,6 +126,7 @@ private:
   EnergyDifference energy_difference;
   std::vector<float> fitness_charge;
   std::vector<float> fitness_bec;
+  std::vector<float> fitness_bec_dev;
   NEP_Neighbor neighbor[16];
   ParaMB paramb;
   ANN annmb[16];

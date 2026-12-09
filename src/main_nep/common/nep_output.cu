@@ -140,7 +140,7 @@ void print_nep_energy_header(bool has_ediff)
   printf("\n");
 }
 
-void print_nep_charge_header(bool has_ediff)
+void print_nep_charge_header(bool has_ediff, bool has_z_dev)
 {
   printf(
     "%-8s %-9s %-9s %-9s %-9s %-9s %-9s %-9s %-9s %-9s %-9s %-9s %-9s %-9s",
@@ -160,6 +160,9 @@ void print_nep_charge_header(bool has_ediff)
     "Z-Test");
   if (has_ediff) {
     printf(" %-9s %-9s", "D-Train", "D-Test");
+  }
+  if (has_z_dev) {
+    printf(" %-9s %-9s", "Zd-Train", "Zd-Test");
   }
   printf("\n");
 }
@@ -200,7 +203,10 @@ void write_nep_charge_error(
   float bec_train,
   float charge_test,
   float bec_test,
-  bool has_ediff)
+  bool has_ediff,
+  bool has_z_dev,
+  float z_dev_train,
+  float z_dev_test)
 {
   fprintf(
     file,
@@ -222,6 +228,9 @@ void write_nep_charge_error(
     bec_test);
   if (has_ediff) {
     fprintf(file, " %-9.5f %-9.5f", train.ediff, test.ediff);
+  }
+  if (has_z_dev) {
+    fprintf(file, " %-9.5f %-9.5f", z_dev_train, z_dev_test);
   }
   fprintf(file, "\n");
   fflush(file);

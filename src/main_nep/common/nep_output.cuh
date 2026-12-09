@@ -23,7 +23,7 @@ struct TrainingReport;
 struct NEP_Energy_Error;
 
 void print_nep_energy_header(bool has_ediff);
-void print_nep_charge_header(bool has_ediff);
+void print_nep_charge_header(bool has_ediff, bool has_z_dev = false);
 void write_nep_energy_error(
   FILE* file,
   const TrainingReport& report,
@@ -39,7 +39,10 @@ void write_nep_charge_error(
   float bec_train,
   float charge_test,
   float bec_test,
-  bool has_ediff);
+  bool has_ediff,
+  bool has_z_dev = false,
+  float z_dev_train = 0.0f,
+  float z_dev_test = 0.0f);
 
 void copy_nep_energy_predictions(Dataset& data, const std::vector<double>& energy_reference);
 void write_nep_structure_predictions(
