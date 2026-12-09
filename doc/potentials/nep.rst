@@ -174,6 +174,7 @@ That is, the loss terms for energies, forces, and virials are defined as the res
 The fourth term compares linear combinations of the predicted total energies :math:`E_i^\mathrm{NEP}(\boldsymbol{z})` of structures :math:`i`, such as energy differences and formation energies, with the same combinations of the target total energies :math:`E_i^\mathrm{tar}`.
 It runs over the :math:`N_\mathrm{comb}` combinations :math:`k` in :ref:`ediff.in <ediff_in>` that lie in the mini-batch, with coefficients :math:`c_{ki}` and weights :math:`w_k`, and each combination is balanced in the number of atoms of each type.
 The term is active only when the keyword :ref:`lambda_d <kw_lambda_d>` is set.
+For the qNEP models, the total-charge and Born-effective-charge terms are weighted by :ref:`lambda_q <kw_lambda_q>` and :ref:`lambda_z <kw_lambda_z>`; the BEC deviation from the per-element mean in each structure has its own optional term, :ref:`lambda_z_dev <kw_lambda_z_dev>`.
 The last two terms represent :math:`\mathcal{L}_1` and :math:`\mathcal{L}_2` regularization terms of the parameter vector.
 The weights :math:`\lambda_\mathrm{e}`, :math:`\lambda_\mathrm{f}`, :math:`\lambda_\mathrm{v}`, :math:`\lambda_\mathrm{d}`, :math:`\lambda_1`, and :math:`\lambda_2` are tunable hyper-parameters (see the eponymous keywords in the :ref:`nep.in input file <nep_in>`).
 When calculating the loss function, we use eV/atom for energies and virials, eV/Å for force components, and eV for energy differences.

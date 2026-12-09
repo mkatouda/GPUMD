@@ -16,6 +16,7 @@
 /*----------------------------------------------------------------------------80
 Major contributors:
   Zheyong Fan: Initial implementation.
+  Michio Katouda: BEC deviation loss (lambda_z_dev).
 ------------------------------------------------------------------------------*/
 
 #include "nep_charge_dataset.cuh"
@@ -113,6 +114,83 @@ static __global__ void gpu_sum_bec_error(
   }
 }
 
+// One block per structure. For each element t with at least 2 atoms in the structure, the mean
+// over the atoms of that element is subtracted from the predicted and the reference BEC (9
+// components); the squared difference of the deviations is summed. Single-atom elements give 0.
+static __global__ void gpu_sum_bec_dev_error(
+  const int N,
+  const int num_types,
+  int* g_Na,
+  int* g_Na_sum,
+  int* g_type,
+  float* g_bec,
+  float* g_bec_ref,
+  float* error_gpu)
+{
+  int tid = threadIdx.x;
+  int bid = blockIdx.x;
+  int N1 = g_Na_sum[bid];
+  int N2 = N1 + g_Na[bid];
+  extern __shared__ float s_data[];
+  float* s_mean_p = s_data;
+  float* s_mean_r = s_mean_p + num_types * 9;
+  float* s_count = s_mean_r + num_types * 9;
+  float* s_error = s_count + num_types;
+
+  for (int i = tid; i < num_types; i += blockDim.x) {
+    int count = 0;
+    for (int n = N1; n < N2; ++n) {
+      count += (g_type[n] == i);
+    }
+    s_count[i] = float(count);
+  }
+  __syncthreads();
+
+  for (int i = tid; i < num_types * 9; i += blockDim.x) {
+    const int t = i / 9;
+    const int d = i % 9;
+    float sum_p = 0.0f;
+    float sum_r = 0.0f;
+    for (int n = N1; n < N2; ++n) {
+      if (g_type[n] == t) {
+        sum_p += g_bec[n + N * d];
+        sum_r += g_bec_ref[n + N * d];
+      }
+    }
+    const float count = s_count[t];
+    s_mean_p[i] = count > 0.0f ? sum_p / count : 0.0f;
+    s_mean_r[i] = count > 0.0f ? sum_r / count : 0.0f;
+  }
+  __syncthreads();
+
+  s_error[tid] = 0.0f;
+  for (int n = N1 + tid; n < N2; n += blockDim.x) {
+    const int t = g_type[n];
+    if (s_count[t] >= 2.0f) {
+      float diff_square = 0.0f;
+      for (int d = 0; d < 9; ++d) {
+        const float dev_p = g_bec[n + N * d] - s_mean_p[t * 9 + d];
+        const float dev_r = g_bec_ref[n + N * d] - s_mean_r[t * 9 + d];
+        const float diff = dev_p - dev_r;
+        diff_square += diff * diff;
+      }
+      s_error[tid] += diff_square;
+    }
+  }
+  __syncthreads();
+
+  for (int offset = blockDim.x >> 1; offset > 0; offset >>= 1) {
+    if (tid < offset) {
+      s_error[tid] += s_error[tid + offset];
+    }
+    __syncthreads();
+  }
+
+  if (tid == 0) {
+    error_gpu[bid] = s_error[0];
+  }
+}
+
 std::vector<float>
 NEP_Charge_Dataset::get_rmse_charge(NEP_Charge_Parameters& para, Dataset& dataset, int device_id)
 {
@@ -172,6 +250,53 @@ NEP_Charge_Dataset::get_rmse_bec(NEP_Charge_Parameters& para, Dataset& dataset, 
     bec.data(),
     bec_ref_gpu.data(),
     dataset.error_gpu.data());
+  CHECK(gpuMemcpy(dataset.error_cpu.data(), dataset.error_gpu.data(), mem, gpuMemcpyDeviceToHost));
+  for (int n = 0; n < dataset.Nc; ++n) {
+    if (has_bec[n]) {
+      float rmse_temp = dataset.error_cpu[n];
+      for (int t = 0; t < para.num_types + 1; ++t) {
+        if (dataset.has_type[t * dataset.Nc + n]) {
+          rmse_array[t] += rmse_temp / (dataset.Na_cpu[n]);
+          count_array[t] += 9;
+        }
+      }
+    }
+  }
+
+  for (int t = 0; t <= para.num_types; ++t) {
+    if (count_array[t] > 0) {
+      rmse_array[t] = sqrt(rmse_array[t] / count_array[t]);
+    }
+  }
+  return rmse_array;
+}
+
+std::vector<float>
+NEP_Charge_Dataset::get_rmse_bec_dev(NEP_Charge_Parameters& para, Dataset& dataset, int device_id)
+{
+  std::vector<float> rmse_array(para.num_types + 1, 0.0f);
+  if (!para.has_bec) {
+    return rmse_array;
+  }
+
+  CHECK(gpuSetDevice(device_id));
+
+  std::vector<int> count_array(para.num_types + 1, 0);
+
+  int mem = sizeof(float) * dataset.Nc;
+  const int block_size = 256;
+  const size_t shared_size = sizeof(float) * (para.num_types * 19 + block_size);
+
+  gpu_sum_bec_dev_error<<<dataset.Nc, block_size, shared_size>>>(
+    dataset.N,
+    para.num_types,
+    dataset.Na.data(),
+    dataset.Na_sum.data(),
+    dataset.type.data(),
+    bec.data(),
+    bec_ref_gpu.data(),
+    dataset.error_gpu.data());
+  GPU_CHECK_KERNEL
   CHECK(gpuMemcpy(dataset.error_cpu.data(), dataset.error_gpu.data(), mem, gpuMemcpyDeviceToHost));
   for (int n = 0; n < dataset.Nc; ++n) {
     if (has_bec[n]) {

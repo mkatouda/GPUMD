@@ -82,6 +82,14 @@ requirements:
     verification: [specs/verification/VER-0041-stability-guard-and-thermostat-seed/README.md]
     tests: [tests_pytest/test_thermostat_seed.py]   # AC-1..AC-4 verified; HIP unverified
     status: implemented
+  - id: DR-010
+    title: BEC deviation (lambda_z_dev) and pair-difference (lambda_dz) loss terms for qNEP training
+    source: specs/requirements/DR-010-nep-bec-deviation-loss.md
+    design: specs/design/DES-0006-nep-bec-loss-terms.md
+    adrs: [specs/decisions/ADR-0010-bec-loss-terms-output-format.md]
+    verification: [specs/verification/VER-0043-nep-bec-dev-loss-stage1/README.md]
+    tests: [tests_pytest/test_nep_bec_loss_terms.py]   # stage 1 (lambda_z_dev) done; stage 2 (lambda_dz) not implemented; AC-1 with the requester's real data open
+    status: partial
 # Example entry:
 # - id: DR-001
 #   title: Short requirement title

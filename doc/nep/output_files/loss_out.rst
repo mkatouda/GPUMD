@@ -49,6 +49,14 @@ where
 * ``rmse_charge_train`` and ``rmse_charge_test`` are the RMSE of the total charge (in units of e/atom) for the training and test sets.
 * ``rmse_bec_train`` and ``rmse_bec_test`` are the :term:`BEC` RMSE (in units of e) for the training and test sets.
 
+If the BEC deviation loss is active through the keyword :ref:`lambda_z_dev <kw_lambda_z_dev>`, the columns of a charge model are followed by (after the energy-difference columns, if any)::
+
+  rmse_z_dev_train rmse_z_dev_test
+
+where :attr:`rmse_z_dev_train` and :attr:`rmse_z_dev_test` are the RMSE (in units of e) of the BEC deviations from the per-element mean in each structure for the training and test sets.
+:attr:`total` contains them multiplied by :math:`\lambda_{z,\mathrm{dev}}`.
+Without the keyword the columns are absent.
+
 If the energy-difference loss is active through the keyword :ref:`lambda_d <kw_lambda_d>`, the columns of a potential model are followed by::
 
   rmse_ediff_train rmse_ediff_test

@@ -187,7 +187,7 @@ NEP_Training::~NEP_Training()
 }
 
 void NEP_Training::open_loss_file(
-  const NEP_Parameters& para, const char* columns, bool include_ediff)
+  const NEP_Parameters& para, const char* columns, bool include_ediff, const char* extra_columns)
 {
   fid_loss_out = my_fopen("loss.out", "a");
   fprintf(fid_loss_out, "# format_version 1\n");
@@ -196,7 +196,7 @@ void NEP_Training::open_loss_file(
   if (include_ediff) {
     fprintf(fid_loss_out, " rmse_ediff_train rmse_ediff_test");
   }
-  fprintf(fid_loss_out, "\n");
+  fprintf(fid_loss_out, "%s\n", extra_columns);
   fflush(fid_loss_out);
 }
 
