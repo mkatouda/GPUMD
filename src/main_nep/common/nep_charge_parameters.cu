@@ -34,6 +34,8 @@ bool NEP_Charge_Parameters::parse_keyword(const char** param, int num_param)
     parse_charge_transfer(param, num_param);
   } else if (strcmp(param[0], "lambda_z_dev") == 0) {
     parse_lambda_z_dev(param, num_param);
+  } else if (strcmp(param[0], "lambda_dz") == 0) {
+    parse_lambda_dz(param, num_param);
   } else {
     return NEP_Energy_Parameters::parse_keyword(param, num_param);
   }
@@ -110,6 +112,22 @@ void NEP_Charge_Parameters::parse_lambda_z_dev(const char** param, int num_param
   lambda_z_dev = lambda_z_dev_tmp;
 }
 
+void NEP_Charge_Parameters::parse_lambda_dz(const char** param, int num_param)
+{
+  if (num_param != 2) {
+    PRINT_INPUT_ERROR("lambda_dz should have 1 parameter.\n");
+  }
+
+  double lambda_dz_tmp = 0.0;
+  if (!is_valid_real(param[1], &lambda_dz_tmp)) {
+    PRINT_INPUT_ERROR("lambda_dz should be a number.\n");
+  }
+  if (!std::isfinite(lambda_dz_tmp) || lambda_dz_tmp < 0.0) {
+    PRINT_INPUT_ERROR("lambda_dz should >= 0.");
+  }
+  lambda_dz = lambda_dz_tmp;
+}
+
 void NEP_Charge_Parameters::report_model_inputs() const
 {
   NEP_Energy_Parameters::report_model_inputs();
@@ -120,5 +138,8 @@ void NEP_Charge_Parameters::report_model_inputs() const
   printf("        lambda_z = %g.\n", lambda_z);
   if (lambda_z_dev > 0.0f) {
     printf("        lambda_z_dev = %g.\n", lambda_z_dev);
+  }
+  if (lambda_dz > 0.0f) {
+    printf("        lambda_dz = %g.\n", lambda_dz);
   }
 }

@@ -1655,10 +1655,13 @@ NEP_Charge_VDW::NEP_Charge_VDW(const ParameterInput& input)
 int NEP_Charge_VDW::prepare_data()
 {
   NEP_Charge_Parameters& para = *model_parameters;
-  NEP_Charge_Reader reader(para, energy_difference, charge_data);
+  NEP_Charge_Reader reader(para, energy_difference, charge_data, bec_difference);
   training.reset(new NEP_Training(para, reader));
   if (para.prediction == 0 && para.lambda_z_dev > 0.0f && !para.has_bec) {
     PRINT_INPUT_ERROR("lambda_z_dev > 0 requires BEC labels (bec property) in the training data.");
+  }
+  if (para.prediction == 0 && para.lambda_dz > 0.0f && !para.has_bec) {
+    PRINT_INPUT_ERROR("lambda_dz > 0 requires BEC labels (bec property) in the training data.");
   }
   initialize(para, training->N, training->Nc, training->device_count);
   if (para.prediction == 0) {
@@ -1668,12 +1671,19 @@ int NEP_Charge_VDW::prepare_data()
     if (para.lambda_z_dev > 0.0f) {
       fitness_bec_dev.resize(para.population_size * (para.num_types + 1));
     }
+    if (para.lambda_dz > 0.0f) {
+      fitness_bec_dz.resize(para.population_size * (para.num_types + 1));
+    }
+    std::string extra_columns = para.lambda_z_dev > 0.0f ? " rmse_z_dev_train rmse_z_dev_test" : "";
+    if (para.lambda_dz > 0.0f) {
+      extra_columns += " rmse_dz_train rmse_dz_test";
+    }
     training->open_loss_file(
       para,
       " rmse_energy_train rmse_force_train rmse_virial_train rmse_charge_train rmse_bec_train"
       " rmse_energy_test rmse_force_test rmse_virial_test rmse_charge_test rmse_bec_test",
       para.has_ediff_combinations,
-      para.lambda_z_dev > 0.0f ? " rmse_z_dev_train rmse_z_dev_test" : "");
+      extra_columns.c_str());
   }
   return training->num_batches;
 }
@@ -1722,6 +1732,14 @@ void NEP_Charge_VDW::evaluate(int batch, const float* population)
           fitness_bec_dev[index] = para.lambda_z_dev * rmse_bec_dev_array[t];
         }
       }
+      if (para.lambda_dz > 0.0f) {
+        auto rmse_dz_array =
+          bec_difference.get_rmse(data, charge_data.get(data), para.num_types, device);
+        for (int t = 0; t <= para.num_types; ++t) {
+          int index = first + device + t * para.population_size;
+          fitness_bec_dz[index] = para.lambda_dz * rmse_dz_array[t];
+        }
+      }
     }
   }
 }
@@ -1738,13 +1756,20 @@ void NEP_Charge_VDW::accumulate_fitness(float* fitness_total)
       fitness_total[i] = fitness_total[i] + fitness_bec_dev[i];
     }
   }
+  if (para.lambda_dz > 0.0f) {
+    for (int i = 0; i < para.population_size * (para.num_types + 1); ++i) {
+      fitness_total[i] = fitness_total[i] + fitness_bec_dz[i];
+    }
+  }
   energy_loss.accumulate_energy_difference(para, fitness_total);
 }
 
 void NEP_Charge_VDW::print_training_header()
 {
   print_nep_charge_header(
-    model_parameters->has_ediff_combinations, model_parameters->lambda_z_dev > 0.0f);
+    model_parameters->has_ediff_combinations,
+    model_parameters->lambda_z_dev > 0.0f,
+    model_parameters->lambda_dz > 0.0f);
 }
 
 void NEP_Charge_VDW::report_error(const TrainingReport& report)
@@ -1760,6 +1785,12 @@ void NEP_Charge_VDW::report_error(const TrainingReport& report)
   float z_dev_train =
     has_z_dev ? charge_data.get(train_data).get_rmse_bec_dev(para, train_data, 0).back() : 0.0f;
   float z_dev_test = 0.0f;
+  const bool has_dz = para.lambda_dz > 0.0f;
+  float dz_train =
+    has_dz
+      ? bec_difference.get_rmse(train_data, charge_data.get(train_data), para.num_types, 0).back()
+      : 0.0f;
+  float dz_test = 0.0f;
   float charge_test = 0.0f;
   float bec_test = 0.0f;
   // Correct the last bias parameter in the energy network before evaluating the test set.
@@ -1773,6 +1804,10 @@ void NEP_Charge_VDW::report_error(const TrainingReport& report)
     bec_test = charge_data.get(test_data).get_rmse_bec(para, test_data, 0).back();
     if (has_z_dev) {
       z_dev_test = charge_data.get(test_data).get_rmse_bec_dev(para, test_data, 0).back();
+    }
+    if (has_dz) {
+      dz_test =
+        bec_difference.get_rmse(test_data, charge_data.get(test_data), para.num_types, 0).back();
     }
   }
   training->write_model(para, report);
@@ -1788,7 +1823,10 @@ void NEP_Charge_VDW::report_error(const TrainingReport& report)
     para.has_ediff_combinations,
     has_z_dev,
     z_dev_train,
-    z_dev_test);
+    z_dev_test,
+    has_dz,
+    dz_train,
+    dz_test);
   write_nep_charge_error(
     training->fid_loss_out,
     report,
@@ -1801,7 +1839,10 @@ void NEP_Charge_VDW::report_error(const TrainingReport& report)
     para.has_ediff_combinations,
     has_z_dev,
     z_dev_train,
-    z_dev_test);
+    z_dev_test,
+    has_dz,
+    dz_train,
+    dz_test);
   if (training->has_test_set) {
     Dataset& data = training->test_set[0];
     copy_nep_energy_predictions(data, para.energy_reference);

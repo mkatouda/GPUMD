@@ -14,6 +14,7 @@
 */
 
 #pragma once
+#include "main_nep/common/bec_difference.cuh"
 #include "main_nep/common/energy_difference.cuh"
 #include "main_nep/common/nep_charge_dataset.cuh"
 #include "main_nep/common/nep_charge_parameters.cuh"
@@ -128,9 +129,11 @@ private:
   NEP_Energy_Loss energy_loss;
   NEP_Batch_Data<NEP_Charge_Dataset> charge_data;
   EnergyDifference energy_difference;
+  BecDifference bec_difference;
   std::vector<float> fitness_charge;
   std::vector<float> fitness_bec;
   std::vector<float> fitness_bec_dev;
+  std::vector<float> fitness_bec_dz;
   NEP_Neighbor neighbor[16];
   ParaMB paramb;
   ANN annmb[16];

@@ -16,7 +16,7 @@ Precision: float accumulation as the existing kernels; the numpy reference is fl
 
 ## 3. Stage 2: pair difference (`lambda_dz`)
 ΔZ = [Z~(+) - Z~(-)]/2, Z~ = Z - sum_j Z_j / N per component. Both structures must have the same atom count and atom order; check at read time.
-Marking options (decide with the human in stage 4):
+Marking: DECIDED 2026-12-09, option (b) below, no refactoring of `energy_difference.cu`, no relative variant, `lambda_d` + `lambda_dz` refused. The options considered were:
 (a) reuse `ediff.in` and `name=`: lines of the form `name+ - name-` are combinations; the existing grouping puts all structures of a combination into one batch (`uses_grouped_batches`, `prepare_train`, `EnergyDifference::resolve`). A BEC-pair file or a flag in the entry would select the BEC difference. Least new infrastructure.
 (b) new `bec_pair=<id>` and `bec_pair_sign=+/-` in the comment line, read by `NEP_Charge_Reader`, with a grouping step modelled on `EnergyDifference::read_train`.
 In both, test-set pairs are resolved like the test combinations (both structures in the test set).

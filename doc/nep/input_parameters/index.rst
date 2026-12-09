@@ -36,6 +36,7 @@ See :ref:`nep.in <nep_in>` for the input format and an example training setup.
    lambda_q
    lambda_z
    lambda_z_dev
+   lambda_dz
    lambda_d
    lambda_1
    lambda_2

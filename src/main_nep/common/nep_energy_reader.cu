@@ -30,7 +30,7 @@ Major contributors:
 void NEP_Energy_Reader::read_structure(const XYZ_Record& record, Structure& structure)
 {
   NEP_Data_Reader::read_structure(record, structure);
-  if (uses_grouped_batches()) {
+  if (para.prediction == 0 && energy_parameters.lambda_d > 0.0f) {
     structure.name = EnergyDifference::read_structure_name(
       record.comment, record.filename, record.comment_line_number);
   }
