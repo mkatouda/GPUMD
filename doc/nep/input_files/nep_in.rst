@@ -127,6 +127,8 @@ Keywords
      - weight of Born-effective-charge loss term for qNEP models
    * - :ref:`lambda_z_dev <kw_lambda_z_dev>`
      - weight of the loss term for the BEC deviation from the per-element mean (qNEP models)
+   * - :ref:`lambda_dz <kw_lambda_dz>`
+     - weight of the loss term for the BEC difference of marked pairs of structures (qNEP models)
    * - :ref:`lambda_d <kw_lambda_d>`
      - weight of energy-difference loss term, with the combinations in ``ediff.in``
    * - :ref:`atomic_v <kw_atomic_v>`

@@ -20,7 +20,7 @@ Parameters
 Here, ``<weight>`` represents :math:`\lambda_z`, which must satisfy :math:`\lambda_z \geq 0` and defaults to :math:`\lambda_z = 0.5`.
 
 This keyword is only relevant for the qNEP models.
-A term for the deviation of the BEC from its per-element mean is available through :ref:`lambda_z_dev <kw_lambda_z_dev>`.
+A term for the deviation of the BEC from its per-element mean is available through :ref:`lambda_z_dev <kw_lambda_z_dev>`, and one for the BEC difference of pairs of structures through :ref:`lambda_dz <kw_lambda_dz>`.
 
 Output
 ------

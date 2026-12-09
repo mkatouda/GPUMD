@@ -87,8 +87,8 @@ requirements:
     source: specs/requirements/DR-010-nep-bec-deviation-loss.md
     design: specs/design/DES-0006-nep-bec-loss-terms.md
     adrs: [specs/decisions/ADR-0010-bec-loss-terms-output-format.md]
-    verification: [specs/verification/VER-0043-nep-bec-dev-loss-stage1/README.md]
-    tests: [tests_pytest/test_nep_bec_loss_terms.py]   # stage 1 (lambda_z_dev) done; stage 2 (lambda_dz) not implemented; AC-1 with the requester's real data open
+    verification: [specs/verification/VER-0043-nep-bec-dev-loss-stage1/README.md, specs/verification/VER-0044-nep-bec-pair-loss-stage2/README.md]
+    tests: [tests_pytest/test_nep_bec_loss_terms.py, tests_pytest/test_nep_bec_pair_loss.py]   # stage 1 (lambda_z_dev) and stage 2 (lambda_dz) implemented; AC-1 with the requester's real data and multi-GPU (AC-5) open
     status: partial
 # Example entry:
 # - id: DR-001

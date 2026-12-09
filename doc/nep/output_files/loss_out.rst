@@ -57,6 +57,14 @@ where :attr:`rmse_z_dev_train` and :attr:`rmse_z_dev_test` are the RMSE (in unit
 :attr:`total` contains them multiplied by :math:`\lambda_{z,\mathrm{dev}}`.
 Without the keyword the columns are absent.
 
+If the BEC pair-difference loss is active through the keyword :ref:`lambda_dz <kw_lambda_dz>`, the columns are followed (after those of :attr:`lambda_z_dev`, if active) by::
+
+  rmse_dz_train rmse_dz_test
+
+where :attr:`rmse_dz_train` and :attr:`rmse_dz_test` are the RMSE (in units of e) of the BEC difference of the marked pairs of structures, with the acoustic sum rule applied, for the training and test sets. As for the other columns, :attr:`rmse_dz_train` covers the training batch that is reported at that generation, whereas :attr:`rmse_dz_test` covers the whole test set.
+:attr:`total` contains them multiplied by :math:`\lambda_{dz}`.
+Without the keyword the columns are absent.
+
 If the energy-difference loss is active through the keyword :ref:`lambda_d <kw_lambda_d>`, the columns of a potential model are followed by::
 
   rmse_ediff_train rmse_ediff_test

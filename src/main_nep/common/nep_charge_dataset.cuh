@@ -20,10 +20,18 @@
 
 class NEP_Charge_Parameters;
 
+// The marks bec_pair=<id> and bec_pair_sign=+|- of a structure, read when lambda_dz > 0.
+struct Bec_Pair_Mark {
+  std::string id;      // empty without the marks
+  int sign = 0;        // +1 or -1; 0 without the marks
+  int line_number = 0; // line of the comment line in the xyz file
+};
+
 struct NEP_Charge_Labels {
   float charge = 0.0f;
   bool has_bec = false;
   std::vector<float> bec;
+  Bec_Pair_Mark pair;
 };
 
 class NEP_Charge_Dataset
