@@ -24,6 +24,7 @@ Major contributors:
   Yong Wang: Corrected forces under the charge-neutrality constraint.
   Zaixu Duan: Additional four-body NEP descriptors.
   Benrui Tang: Add qNEP mode 3.
+  Michio Katouda: output_bec_terms (explicit and descriptor BEC terms, DR-011).
 ------------------------------------------------------------------------------*/
 
 #include "main_nep/common/nep_charge_parameters.cuh"
@@ -1325,6 +1326,14 @@ void NEP_Charge::compute_bec(
       storage.ct_h.data(),
       charge_dataset.bec.data());
     GPU_CHECK_KERNEL
+    if (model_parameters->output_bec_terms) {
+      // keep the explicit term (Term B) before the A kernels add onto bec
+      CHECK(gpuMemcpy(
+        charge_dataset.bec_exp.data(),
+        charge_dataset.bec.data(),
+        sizeof(float) * data.N * 9,
+        gpuMemcpyDeviceToDevice));
+    }
     ct_find_bec_A_radial<<<grid_size, block_size>>>(
       paramb,
       ann,
@@ -1357,6 +1366,9 @@ void NEP_Charge::compute_bec(
       charge_dataset.bec.data());
     GPU_CHECK_KERNEL
     scale_nep_bec(data, charge_dataset, ann.sqrt_epsilon_inf);
+    if (model_parameters->output_bec_terms) {
+      scale_nep_bec_buffer(data, charge_dataset.bec_exp.data(), ann.sqrt_epsilon_inf);
+    }
     return;
   }
 
@@ -1857,6 +1869,17 @@ int NEP_Charge::prepare_data()
   if (para.prediction == 0 && para.lambda_dz > 0.0f && !para.has_bec) {
     PRINT_INPUT_ERROR("lambda_dz > 0 requires BEC labels (bec property) in the training data.");
   }
+  if (para.output_bec_terms) {
+    if (para.prediction != 1) {
+      PRINT_INPUT_ERROR("output_bec_terms requires prediction 1.");
+    }
+    if (para.rc_phi <= 0.0f) {
+      PRINT_INPUT_ERROR("output_bec_terms requires a charge_transfer model.");
+    }
+    if (!para.has_bec) {
+      PRINT_INPUT_ERROR("output_bec_terms requires BEC labels (bec property) in the data.");
+    }
+  }
   initialize(para, training->N, training->Nc, training->device_count);
   if (para.prediction == 0) {
     energy_loss.initialize(para);
@@ -2057,10 +2080,11 @@ void NEP_Charge::predict(float* parameters)
     find_force(para, parameters, training->train_set[batch], false, 1);
     Dataset& data = training->train_set[batch][0];
     copy_nep_energy_predictions(data, para.energy_reference);
-    copy_nep_charge_predictions(charge_data.get(data), para.has_bec);
+    copy_nep_charge_predictions(charge_data.get(data), para.has_bec, para.output_bec_terms != 0);
   }
   std::vector<std::pair<Dataset*, int>> structures;
   training->get_prediction_order(structures);
   write_nep_energy_predictions("train", structures);
-  write_nep_charge_predictions("train", structures, charge_data, para.has_bec);
+  write_nep_charge_predictions(
+    "train", structures, charge_data, para.has_bec, para.output_bec_terms != 0);
 }

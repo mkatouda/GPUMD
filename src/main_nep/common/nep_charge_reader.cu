@@ -185,7 +185,7 @@ NEP_Charge_Reader::energy_difference_conflict(const Structure& a, const Structur
 void NEP_Charge_Reader::prepare_dataset(Dataset& dataset)
 {
   NEP_Energy_Reader::prepare_dataset(dataset);
-  charge_data.create(dataset).construct(dataset, labels);
+  charge_data.create(dataset).construct(dataset, labels, charge_parameters.output_bec_terms != 0);
   if (uses_bec_pairs()) {
     bec_difference.prepare_dataset(dataset);
   }

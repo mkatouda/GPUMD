@@ -151,6 +151,8 @@ Keywords
      - interval between regular training-status and model/test-set outputs
    * - :ref:`output_descriptor <kw_output_descriptor>`
      - output normalized descriptors in prediction mode
+   * - :ref:`output_bec_terms <kw_output_bec_terms>`
+     - output the explicit and descriptor terms of the BEC of a charge-transfer qNEP in prediction mode
    * - :ref:`fine_tune <kw_fine_tune>`
      - fine tune a model starting from a foundation model
    * - :ref:`import_q_scaler <kw_import_q_scaler>`

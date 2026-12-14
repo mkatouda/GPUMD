@@ -1657,6 +1657,11 @@ int NEP_Charge_VDW::prepare_data()
   NEP_Charge_Parameters& para = *model_parameters;
   NEP_Charge_Reader reader(para, energy_difference, charge_data, bec_difference);
   training.reset(new NEP_Training(para, reader));
+  if (para.output_bec_terms) {
+    PRINT_INPUT_ERROR(
+      "output_bec_terms is not supported for qnep3_vdw (it needs a charge_transfer model, "
+      "which cannot be combined with charge_vdw).");
+  }
   if (para.prediction == 0 && para.lambda_z_dev > 0.0f && !para.has_bec) {
     PRINT_INPUT_ERROR("lambda_z_dev > 0 requires BEC labels (bec property) in the training data.");
   }

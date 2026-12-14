@@ -23,6 +23,7 @@ public:
   float lambda_z = 0.5f;
   float lambda_z_dev = 0.0f; // weight of the BEC deviation loss; 0 = off
   float lambda_dz = 0.0f;    // weight of the BEC pair-difference loss; 0 = off
+  int output_bec_terms = 0;  // 1: write bec_exp_*.out and bec_des_*.out (prediction only)
   bool has_bec = false;
   int charge_mode = 0;
   int flip_charge = 0;
@@ -37,4 +38,6 @@ private:
   void parse_charge_transfer(const char** param, int num_param);
   void parse_lambda_z_dev(const char** param, int num_param);
   void parse_lambda_dz(const char** param, int num_param);
+  void parse_output_bec_terms(const char** param, int num_param);
+  bool output_bec_terms_given = false;
 };
