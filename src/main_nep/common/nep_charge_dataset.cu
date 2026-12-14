@@ -16,7 +16,7 @@
 /*----------------------------------------------------------------------------80
 Major contributors:
   Zheyong Fan: Initial implementation.
-  Michio Katouda: BEC deviation loss (lambda_z_dev).
+  Michio Katouda: BEC deviation loss (lambda_z_dev), BEC term output (DR-011).
 ------------------------------------------------------------------------------*/
 
 #include "nep_charge_dataset.cuh"
@@ -25,7 +25,7 @@ Major contributors:
 #include "utilities/common.cuh"
 
 void NEP_Charge_Dataset::construct(
-  const Dataset& dataset, const std::vector<NEP_Charge_Labels>& labels)
+  const Dataset& dataset, const std::vector<NEP_Charge_Labels>& labels, bool bec_terms)
 {
   int N = dataset.N;
   int Nc = dataset.Nc;
@@ -35,6 +35,10 @@ void NEP_Charge_Dataset::construct(
   charge_ref_cpu.resize(Nc);
   charge_ref_gpu.resize(Nc);
   bec.resize(N * 9);
+  if (bec_terms) {
+    bec_exp.resize(N * 9);
+    bec_exp_cpu.resize(N * 9);
+  }
   bec_cpu.resize(N * 9);
   bec_ref_cpu.resize(N * 9);
   bec_ref_gpu.resize(N * 9);
@@ -333,11 +337,29 @@ update_bec(FILE* fid_bec, Dataset& dataset, NEP_Charge_Dataset& charge_dataset, 
     9, fid_bec, charge_dataset.bec_cpu.data(), charge_dataset.bec_ref_cpu.data(), dataset, nc);
 }
 
-void copy_nep_charge_predictions(NEP_Charge_Dataset& data, bool has_bec)
+static void update_bec_terms(
+  FILE* fid_exp, FILE* fid_des, Dataset& dataset, NEP_Charge_Dataset& charge_dataset, const int nc)
+{
+  const int offset = dataset.Na_sum_cpu[nc];
+  for (int m = 0; m < dataset.structures[nc].num_atom; ++m) {
+    for (int n = 0; n < 9; ++n) {
+      const int index = n * dataset.N + offset + m;
+      const char end = n == 8 ? '\n' : ' ';
+      fprintf(fid_exp, "%.8g%c", charge_dataset.bec_exp_cpu[index], end);
+      fprintf(
+        fid_des, "%.8g%c", charge_dataset.bec_cpu[index] - charge_dataset.bec_exp_cpu[index], end);
+    }
+  }
+}
+
+void copy_nep_charge_predictions(NEP_Charge_Dataset& data, bool has_bec, bool bec_terms)
 {
   data.charge.copy_to_host(data.charge_cpu.data());
   if (has_bec) {
     data.bec.copy_to_host(data.bec_cpu.data());
+    if (bec_terms) {
+      data.bec_exp.copy_to_host(data.bec_exp_cpu.data());
+    }
   }
 }
 
@@ -345,19 +367,31 @@ void write_nep_charge_predictions(
   const std::string& label,
   const std::vector<std::pair<Dataset*, int>>& structures,
   NEP_Batch_Data<NEP_Charge_Dataset>& charge_data,
-  bool has_bec)
+  bool has_bec,
+  bool bec_terms)
 {
   FILE* fid_charge = my_fopen(("charge_" + label + ".out").c_str(), "w");
   FILE* fid_bec = has_bec ? my_fopen(("bec_" + label + ".out").c_str(), "w") : nullptr;
+  const bool terms = has_bec && bec_terms;
+  FILE* fid_exp = terms ? my_fopen(("bec_exp_" + label + ".out").c_str(), "w") : nullptr;
+  FILE* fid_des = terms ? my_fopen(("bec_des_" + label + ".out").c_str(), "w") : nullptr;
   for (const auto& structure : structures) {
     update_charge(
       fid_charge, *structure.first, charge_data.get(*structure.first), structure.second);
     if (fid_bec) {
       update_bec(fid_bec, *structure.first, charge_data.get(*structure.first), structure.second);
     }
+    if (terms) {
+      update_bec_terms(
+        fid_exp, fid_des, *structure.first, charge_data.get(*structure.first), structure.second);
+    }
   }
   fclose(fid_charge);
   if (fid_bec) {
     fclose(fid_bec);
+  }
+  if (terms) {
+    fclose(fid_exp);
+    fclose(fid_des);
   }
 }

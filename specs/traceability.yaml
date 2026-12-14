@@ -90,6 +90,14 @@ requirements:
     verification: [specs/verification/VER-0043-nep-bec-dev-loss-stage1/README.md, specs/verification/VER-0044-nep-bec-pair-loss-stage2/README.md]
     tests: [tests_pytest/test_nep_bec_loss_terms.py, tests_pytest/test_nep_bec_pair_loss.py]   # stage 1 (lambda_z_dev) and stage 2 (lambda_dz) implemented; AC-1 with the requester's real data and multi-GPU (AC-5) open
     status: partial
+  - id: DR-011
+    title: charge_transfer qNEP BEC decomposition (explicit and descriptor terms) written in nep prediction mode (output_bec_terms)
+    source: specs/requirements/DR-011-nep-bec-term-output.md
+    design: specs/design/DES-0007-nep-bec-term-output.md
+    adrs: [specs/decisions/ADR-0011-bec-term-output.md]
+    verification: [specs/verification/VER-0045-nep-bec-term-output/README.md]
+    tests: [tests_pytest/test_nep_bec_terms.py]   # AC-1 (synthetic), AC-3, AC-4, AC-5 done; AC-2: 1e-6 absolute not met vs bec_train.out (its own %g rounding, max 5.1e-6; new files %.8g by human decision); reviews and --suite full open
+    status: partial
 # Example entry:
 # - id: DR-001
 #   title: Short requirement title

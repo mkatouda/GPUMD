@@ -46,6 +46,14 @@ The Born effective charge reported by ``gpumd`` and ``nep`` is its exact gradien
 including the dependence of :math:`h_a` on the atomic positions through the descriptors.
 The tensor :math:`Z_k` is not symmetric.
 
+The derivative has two parts. With :math:`\mathbf{P}=\sum_a h_a\mathbf{V}_a` and :math:`\mathbf{V}_a=\sum_b\phi_{ab}(r_{ab})\,\mathbf{r}_{ab}` (:math:`\mathbf{r}_{ab}=\mathbf{r}_a-\mathbf{r}_b`),
+
+.. math::
+
+   Z_{k,\alpha\beta}=\underbrace{\sqrt{\epsilon_\infty}\sum_a h_a\frac{\partial V_{a,\beta}}{\partial r_{k,\alpha}}}_{Z^\mathrm{exp}_{k,\alpha\beta}}+\underbrace{\sqrt{\epsilon_\infty}\sum_a\frac{\partial h_a}{\partial r_{k,\alpha}}V_{a,\beta}}_{Z^\mathrm{des}_{k,\alpha\beta}}.
+
+The explicit term :math:`Z^\mathrm{exp}` (derivative at fixed :math:`h`, through :math:`\phi` and the pair vectors) and the descriptor term :math:`Z^\mathrm{des}` (position dependence of :math:`h` through the descriptors) can be written separately by ``nep`` in prediction mode with the keyword :ref:`output_bec_terms <kw_output_bec_terms>`; each of them sums to zero over the atoms of a structure.
+
 Forces and virial
 =================
 

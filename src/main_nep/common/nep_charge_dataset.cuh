@@ -42,6 +42,8 @@ public:
   GPU_Vector<float> bec;             // Born effective charge in GPU
   std::vector<float> charge_cpu;     // calculated charge in CPU
   std::vector<float> bec_cpu;        // calculated BEC in CPU
+  GPU_Vector<float> bec_exp;         // explicit-term BEC in GPU (output_bec_terms only)
+  std::vector<float> bec_exp_cpu;    // explicit-term BEC in CPU (output_bec_terms only)
   GPU_Vector<float> charge_ref_gpu;  // reference charge in GPU
   GPU_Vector<float> bec_ref_gpu;     // reference BEC in GPU
   std::vector<float> charge_ref_cpu; // reference charge in CPU
@@ -49,16 +51,18 @@ public:
 
   std::vector<bool> has_bec;
 
-  void construct(const Dataset& dataset, const std::vector<NEP_Charge_Labels>& labels);
+  void construct(
+    const Dataset& dataset, const std::vector<NEP_Charge_Labels>& labels, bool bec_terms = false);
   std::vector<float> get_rmse_charge(NEP_Charge_Parameters& para, Dataset& dataset, int device_id);
   std::vector<float> get_rmse_bec(NEP_Charge_Parameters& para, Dataset& dataset, int device_id);
   // RMSE of the BEC deviation from the per-structure, per-element mean (lambda_z_dev)
   std::vector<float> get_rmse_bec_dev(NEP_Charge_Parameters& para, Dataset& dataset, int device_id);
 };
 
-void copy_nep_charge_predictions(NEP_Charge_Dataset& data, bool has_bec);
+void copy_nep_charge_predictions(NEP_Charge_Dataset& data, bool has_bec, bool bec_terms = false);
 void write_nep_charge_predictions(
   const std::string& label,
   const std::vector<std::pair<Dataset*, int>>& structures,
   NEP_Batch_Data<NEP_Charge_Dataset>& charge_data,
-  bool has_bec);
+  bool has_bec,
+  bool bec_terms = false);

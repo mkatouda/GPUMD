@@ -46,6 +46,8 @@ All these files are plain text. Read their headers and the format descriptions b
      - predicted charge values for training/test data
    * - :ref:`bec_train.out <bec_out>`, :ref:`bec_test.out <bec_out>`
      - target and predicted :term:`BEC` values for training/test data
+   * - :ref:`bec_exp_train.out <bec_terms_out>`, :ref:`bec_des_train.out <bec_terms_out>`
+     - explicit and descriptor terms of the predicted :term:`BEC` (:ref:`output_bec_terms <kw_output_bec_terms>`, prediction mode)
    * - :ref:`descriptor.out <descriptor_out>`
      - descriptor values for training data set in prediction mode
 
@@ -65,4 +67,5 @@ All these files are plain text. Read their headers and the format descriptions b
    polarizability_out
    charge_out
    bec_out
+   bec_terms_out
    descriptor_out

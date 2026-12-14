@@ -16,6 +16,7 @@
 /*----------------------------------------------------------------------------80
 Major contributors:
   Zheyong Fan: Initial implementation.
+  Michio Katouda: output_bec_terms (explicit and descriptor BEC terms, DR-011).
 ------------------------------------------------------------------------------*/
 
 #include "nep_charge_parameters.cuh"
@@ -36,6 +37,8 @@ bool NEP_Charge_Parameters::parse_keyword(const char** param, int num_param)
     parse_lambda_z_dev(param, num_param);
   } else if (strcmp(param[0], "lambda_dz") == 0) {
     parse_lambda_dz(param, num_param);
+  } else if (strcmp(param[0], "output_bec_terms") == 0) {
+    parse_output_bec_terms(param, num_param);
   } else {
     return NEP_Energy_Parameters::parse_keyword(param, num_param);
   }
@@ -128,6 +131,25 @@ void NEP_Charge_Parameters::parse_lambda_dz(const char** param, int num_param)
   lambda_dz = lambda_dz_tmp;
 }
 
+void NEP_Charge_Parameters::parse_output_bec_terms(const char** param, int num_param)
+{
+  if (output_bec_terms_given) {
+    PRINT_INPUT_ERROR("output_bec_terms should not be repeated.\n");
+  }
+  output_bec_terms_given = true;
+  if (num_param != 2) {
+    PRINT_INPUT_ERROR("output_bec_terms should have 1 parameter.\n");
+  }
+  int value = 0;
+  if (!is_valid_int(param[1], &value)) {
+    PRINT_INPUT_ERROR("output_bec_terms should be an integer (0 or 1).\n");
+  }
+  if (value != 0 && value != 1) {
+    PRINT_INPUT_ERROR("output_bec_terms should be 0 or 1.\n");
+  }
+  output_bec_terms = value;
+}
+
 void NEP_Charge_Parameters::report_model_inputs() const
 {
   NEP_Energy_Parameters::report_model_inputs();
@@ -141,5 +163,8 @@ void NEP_Charge_Parameters::report_model_inputs() const
   }
   if (lambda_dz > 0.0f) {
     printf("        lambda_dz = %g.\n", lambda_dz);
+  }
+  if (output_bec_terms) {
+    printf("        output_bec_terms = 1.\n");
   }
 }

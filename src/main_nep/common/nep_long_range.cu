@@ -17,6 +17,7 @@
 Major contributors:
   Zheyong Fan: Initial implementation.
   Yong Wang: Corrected forces under the charge-neutrality constraint.
+  Michio Katouda: scale_nep_bec_buffer for the BEC term output (DR-011).
 ------------------------------------------------------------------------------*/
 
 #include "main_nep/dataset.cuh"
@@ -360,6 +361,14 @@ void scale_nep_bec(
   const int block_size = 32;
   const int grid_size = (dataset.N - 1) / block_size + 1;
   scale_bec<<<grid_size, block_size>>>(dataset.N, sqrt_epsilon_inf, charge_dataset.bec.data());
+  GPU_CHECK_KERNEL
+}
+
+void scale_nep_bec_buffer(Dataset& dataset, float* bec, const float* sqrt_epsilon_inf)
+{
+  const int block_size = 32;
+  const int grid_size = (dataset.N - 1) / block_size + 1;
+  scale_bec<<<grid_size, block_size>>>(dataset.N, sqrt_epsilon_inf, bec);
   GPU_CHECK_KERNEL
 }
 

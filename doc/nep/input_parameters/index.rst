@@ -63,6 +63,7 @@ See :ref:`nep.in <nep_in>` for the input format and an example training setup.
    output_interval
    save_potential
    output_descriptor
+   output_bec_terms
 
 .. rubric:: Continuing and adapting training
 

@@ -30,6 +30,9 @@ void initialize_nep_bec(Dataset& dataset, NEP_Charge_Dataset& charge_dataset);
 void scale_nep_bec(
   Dataset& dataset, NEP_Charge_Dataset& charge_dataset, const float* sqrt_epsilon_inf);
 
+// same scaling applied to a given BEC buffer (N * 9 floats), used for the explicit term
+void scale_nep_bec_buffer(Dataset& dataset, float* bec, const float* sqrt_epsilon_inf);
+
 void compute_nep_structure_factor(
   const Dataset& dataset,
   const float* weights,
