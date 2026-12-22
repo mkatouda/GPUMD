@@ -43,6 +43,8 @@ Parameters
 
   ``group_labels`` writes one integer column per grouping method, containing each atom's group label.
 
+  ``bec`` writes the BEC of the ``potential`` model, or, if :ref:`bec_model <kw_bec_model>` is given, the mean BEC of the ``bec_model`` models.
+
 * The wrapped positions are included by default.
   The ``unwrapped_position`` option writes both wrapped and unwrapped positions.
   The ``unwrapped_position_only`` option writes only unwrapped positions.

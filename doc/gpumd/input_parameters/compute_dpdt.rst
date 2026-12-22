@@ -16,6 +16,8 @@ The keyword is only meaningful for a simulation with the qNEP model trained with
    The time derivative is :math:`\mathrm{d}P_\beta/\mathrm{d}t=\sum_{k,\alpha}Z_{k,\alpha\beta}v_{k,\alpha}`.
    The polarization :math:`\mathbf{P}` itself is not output; a direct :math:`\mathbf{P}` output is not implemented.
 
+The BEC used is that of the :ref:`potential <kw_potential>` model, or, if :ref:`bec_model <kw_bec_model>` is given, the mean BEC of the ``bec_model`` models (this also allows ``compute_dpdt`` when the ``potential`` model is not a qNEP).
+
 Syntax
 ------
 

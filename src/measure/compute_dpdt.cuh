@@ -20,7 +20,8 @@
 class Compute_dpdt : public Action
 {
 public:
-  Compute_dpdt(const std::vector<std::string>& tokens, bool is_nep_charge);
+  Compute_dpdt(
+    const std::vector<std::string>& tokens, bool is_nep_charge, bool bec_from_model = false);
 
   int sample_interval;
 
@@ -55,7 +56,7 @@ public:
     const double time_step,
     const double temperature);
 
-  void parse(const std::vector<std::string>& tokens, bool is_nep_charge);
+  void parse(const std::vector<std::string>& tokens, bool is_nep_charge, bool bec_from_model);
 
 private:
   GPU_Vector<float> gpu_dpdt_per_atom;

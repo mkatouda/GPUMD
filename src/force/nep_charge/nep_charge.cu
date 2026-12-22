@@ -193,8 +193,9 @@ void NEP_Charge::initialize_dftd2(const RunInput& run_input)
 }
 
 NEP_Charge::NEP_Charge(
-  const char* file_potential, const int num_atoms, const RunInput& run_input)
+  const char* file_potential, const int num_atoms, const RunInput& run_input, const bool bec_only)
 {
+  bec_only_ = bec_only;
   std::ifstream input(file_potential);
   if (!input.is_open()) {
     const std::string error = "Cannot open potential file " + std::string(file_potential) + ".";
@@ -387,7 +388,12 @@ NEP_Charge::NEP_Charge(
   charge_para.alpha = float(PI) / paramb.rc_radial; // a good value
   check_ewald_pppm(run_input);
   check_need_bec(run_input);
-  if (use_pppm) {
+  if (bec_only_) {
+    need_bec = true;
+  }
+  if (bec_only_) {
+    // no long-range solve for the BEC (the charge_transfer BEC is of pair form)
+  } else if (use_pppm) {
     pppm.initialize(charge_para.alpha, check_need_peratom_virial(run_input), pppm_spacing);
   } else {
     ewald.initialize(charge_para.alpha);
@@ -417,8 +423,10 @@ NEP_Charge::NEP_Charge(
   nep_data.cpu_NN_angular.resize(num_atoms);
   neighbor_manager.initialize(rc, num_atoms, paramb.MN_radial);
 
-  initialize_dftd3(run_input);
-  initialize_dftd2(run_input);
+  if (!bec_only_) {
+    initialize_dftd3(run_input);
+    initialize_dftd2(run_input);
+  }
 
   if (paramb.charge_transfer) {
     nep_data.ct_h.resize(num_atoms);
@@ -1580,6 +1588,10 @@ void NEP_Charge::compute_large_box(
     GPU_CHECK_KERNEL
   }
 
+  if (bec_only_) {
+    return; // BEC-only model: nothing below is needed for the BEC
+  }
+
   if (use_pppm) {
     pppm.find_force(
       N,
@@ -1960,6 +1972,10 @@ void NEP_Charge::compute_small_box(
     // scale q to q * sqrt(epsilon_inf)
     scale_bec<<<grid_size, BLOCK_SIZE>>>(N, annmb.sqrt_epsilon_inf, nep_data.bec.data());
     GPU_CHECK_KERNEL
+  }
+
+  if (bec_only_) {
+    return; // BEC-only model: nothing below is needed for the BEC
   }
 
   if (use_pppm) {

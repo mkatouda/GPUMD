@@ -96,6 +96,10 @@ Simulation setup
      - Specify the reciprocal-space method used by the interaction model
      - Yes
      - N/A
+   * - :ref:`bec_model <kw_bec_model>`
+     - Take the BEC for the electric-field force, ``compute_dpdt``, and the BEC output from separate qNEP model(s)
+     - Yes
+     - N/A
    * - :ref:`compute_extrapolation <kw_compute_extrapolation>`
      - Monitor the NEP extrapolation grade during an :term:`MD` run
      - No

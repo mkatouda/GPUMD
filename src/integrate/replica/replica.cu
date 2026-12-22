@@ -93,6 +93,8 @@ replica::Replica_Input parse_run_input(const RunInput& run_input)
         snprintf(text, sizeof(text), "%.17g", spacing);
         input.kspace_method += std::string(" ") + text;
       }
+    } else if (keyword == "bec_model") {
+      PRINT_INPUT_ERROR("bec_model cannot be used with multi_replica.");
     } else if (keyword == "run") {
       if (
         input.number_of_steps >= 0 || command.size() != 2 ||

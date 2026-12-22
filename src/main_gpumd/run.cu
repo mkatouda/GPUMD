@@ -136,6 +136,7 @@ Run::Run(const RunInput& run_input)
 
   initialize_position(run_input, has_velocity_in_xyz, number_of_types, box, group, atom);
   first_potential_filename_ = get_first_potential_filename(run_input);
+  Force::check_bec_model_order(run_input, first_potential_filename_);
 
   if (has_replicate_) {
     Replicate(replicate_size_, box, atom, group);
@@ -309,6 +310,8 @@ void Run::parse_one_keyword(const std::vector<std::string>& tokens, const RunInp
 
   if (tokens[0] == "potential") {
     force.parse_potential(tokens, box, atom, run_input);
+  } else if (tokens[0] == "bec_model") {
+    force.parse_bec_model(tokens, box, atom, run_input);
   } else if (tokens[0] == "minimize") {
     if (measure.has_action("check_stability")) {
       PRINT_INPUT_ERROR("check_stability cannot be combined with minimize.");

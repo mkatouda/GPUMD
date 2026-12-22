@@ -18,6 +18,7 @@ See :ref:`run.in <run_in>` for command order and how settings apply to successiv
    dftd2
    dftd3
    kspace
+   bec_model
    velocity
    time_step
    run

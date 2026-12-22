@@ -18,6 +18,8 @@ This is only meaningful when the qNEP model was trained with target :term:`BEC`.
    The force on atom component :math:`\alpha` is :math:`F_\alpha=\sum_\beta Z_{\alpha\beta} E_\beta`, that is, the gradient of :math:`\mathbf{E}\cdot\mathbf{P}` with respect to the positions.
    Only forces are added: the energy in ``thermo.out`` does not contain :math:`-\mathbf{E}\cdot\mathbf{P}`, so the sum of kinetic and potential energy is not conserved in a field by itself (this sum minus :math:`\mathbf{E}\cdot\mathbf{P}` is).
 
+The BEC used in ``bec`` mode is that of the :ref:`potential <kw_potential>` model, or, if :ref:`bec_model <kw_bec_model>` is given, the mean BEC of the ``bec_model`` models (this also allows ``bec`` mode when the ``potential`` model is not a qNEP). The ``charge`` mode is not affected by ``bec_model``.
+
 For other models, the force equals to the product of the electric field and the charge of the atom as specified in :attr:`model.xyz` via :attr:`charge:R:1`.
 
 Syntax

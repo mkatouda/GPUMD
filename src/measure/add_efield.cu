@@ -114,7 +114,7 @@ void Add_Efield::apply_field(const int md_step, std::vector<Group>& group, Atom&
   const int group_size_sum = group[grouping_method_].cpu_size_sum[group_id_];
 
   if (use_bec_) {
-    GPU_Vector<float>& bec = force.get_potential(0).get_bec_reference();
+    GPU_Vector<float>& bec = force.get_bec_source();
     add_efield_bec<<<(group_size - 1) / 64 + 1, 64>>>(
       num_atoms_total,
       group_size,
@@ -157,7 +157,10 @@ void Add_Efield::apply_field(const int md_step, std::vector<Group>& group, Atom&
 }
 
 Add_Efield::Add_Efield(
-  const std::vector<std::string>& tokens, const std::vector<Group>& group, bool is_nep_charge)
+  const std::vector<std::string>& tokens,
+  const std::vector<Group>& group,
+  bool is_nep_charge,
+  bool bec_from_model)
 {
   const int num_param = tokens.size();
   action_name = "add_efield";
@@ -194,7 +197,11 @@ Add_Efield::Add_Efield(
       printf("    using the charge values predicted by the NEP-Charge model.\n");
     }
   } else {
-    if (mode_str == "bec") {
+    if (mode_str == "bec" && bec_from_model) {
+      // charge mode of a non-qNEP potential is unchanged; bec uses the bec_model models (DR-012)
+      use_bec_ = true;
+      printf("    using the BEC values predicted by the bec_model model(s).\n");
+    } else if (mode_str == "bec") {
       PRINT_INPUT_ERROR("Cannot use bec for non-qNEP models.\n");
       printf("    using the charge values specified in model.xyz.\n");
     } else {

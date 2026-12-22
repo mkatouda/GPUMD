@@ -52,6 +52,7 @@ Major contributors:
 #include "utilities/error.cuh"
 #include "utilities/gpu_macro.cuh"
 #include "utilities/nep_io/nep_file.cuh"
+#include "utilities/nep_io/nep_model_file.cuh"
 #include "utilities/read_file.cuh"
 #include "utilities/run_input.cuh"
 #include <cstring>
@@ -494,6 +495,195 @@ void Force::compute_one_potential(
     virial_per_atom);
 }
 
+#ifdef GPUMD_WPE_ENABLED
+void Force::parse_bec_model(const std::vector<std::string>&, const Box&, Atom&, const RunInput&)
+{
+  PRINT_INPUT_ERROR(
+    "bec_model is not supported with the Wisevolve Potential Engine integration.\n");
+}
+#else
+void Force::parse_bec_model(
+  const std::vector<std::string>& tokens, const Box& box, Atom& atom, const RunInput& run_input)
+{
+  if (tokens.size() < 2) {
+    PRINT_INPUT_ERROR("bec_model should have at least one nep.txt file.\n");
+  }
+  if (potentials.empty()) {
+    PRINT_INPUT_ERROR("bec_model must appear after the potential keyword.\n");
+  }
+  if (!bec_models_.empty()) {
+    PRINT_INPUT_ERROR("bec_model can be given only once.\n");
+  }
+  if (force_computed_) {
+    PRINT_INPUT_ERROR("bec_model must appear before the first run.\n");
+  }
+  if (spin_runtime_) {
+    PRINT_INPUT_ERROR("bec_model cannot be used with the NEP_Spin potential.\n");
+  }
+  if (box.pbc_x != 1 || box.pbc_y != 1 || box.pbc_z != 1) {
+    PRINT_INPUT_ERROR("bec_model requires periodic boundary conditions in all directions.\n");
+  }
+
+  const int number_of_atoms = atom.number_of_atoms;
+  const int number_of_types = static_cast<int>(atom.cpu_type_size.size());
+  const bool main_is_nep = all_potentials_are_nep();
+  printf("Use BEC from %d separate model(s) (bec_model).\n", static_cast<int>(tokens.size()) - 1);
+
+  for (size_t n = 1; n < tokens.size(); ++n) {
+    const std::string& file = tokens[n];
+    const std::string prefix = "bec_model " + file + ": ";
+    std::ifstream input(file);
+    if (!input.is_open()) {
+      const std::string message = prefix + "cannot open the file.";
+      PRINT_INPUT_ERROR(message.c_str());
+    }
+    NEP_Model_File model;
+    std::string error;
+    if (!model.read(input, error) || !model.validate_md(error, true)) {
+      const std::string message = prefix + error;
+      PRINT_INPUT_ERROR(message.c_str());
+    }
+    if ((model.name != "qnep2" && model.name != "qnep3") || !(model.rc_phi > 0.0f)) {
+      const std::string message =
+        prefix + "the model must be qnep2 or qnep3 with the charge_transfer field.";
+      PRINT_INPUT_ERROR(message.c_str());
+    }
+    if (model.num_types != number_of_types) {
+      const std::string message =
+        prefix + "the number of types differs from that of the potential.";
+      PRINT_INPUT_ERROR(message.c_str());
+    }
+    if (main_is_nep) {
+      for (int t = 0; t < number_of_types; ++t) {
+        if (model.elements[t] != atom_types[t]) {
+          const std::string message =
+            prefix + "the atom type list differs from that of the potential.";
+          PRINT_INPUT_ERROR(message.c_str());
+        }
+      }
+    } else {
+      if (atom.cpu_atom_symbol.size() != static_cast<size_t>(number_of_atoms)) {
+        const std::string message =
+          prefix + "cannot check the atom types: model.xyz atom symbols are not available.";
+        PRINT_INPUT_ERROR(message.c_str());
+      }
+      for (int i = 0; i < number_of_atoms; ++i) {
+        if (model.elements[atom.cpu_type[i]] != atom.cpu_atom_symbol[i]) {
+          const std::string message =
+            prefix + "the atom type list differs from that of the potential.";
+          PRINT_INPUT_ERROR(message.c_str());
+        }
+      }
+    }
+    printf("    model %zu: %s\n", n, file.c_str());
+    std::unique_ptr<NEP_Charge> bec_model(
+      new NEP_Charge(file.c_str(), number_of_atoms, run_input, true));
+    bec_model->N1 = 0;
+    bec_model->N2 = number_of_atoms;
+    bec_models_.push_back(std::move(bec_model));
+  }
+
+  bec_mean_.resize(static_cast<size_t>(number_of_atoms) * 9);
+  bec_scratch_potential_.resize(number_of_atoms);
+  bec_scratch_force_.resize(static_cast<size_t>(number_of_atoms) * 3);
+  bec_scratch_virial_.resize(static_cast<size_t>(number_of_atoms) * 9);
+}
+#endif
+
+void Force::check_bec_model_order(const RunInput& run_input, const std::string& first_potential)
+{
+  if (!run_input.contains("bec_model")) {
+    return;
+  }
+  const bool qnep = !first_potential.empty() && is_nep_charge_potential(first_potential);
+  for (const auto& line : run_input.lines()) {
+    const std::vector<std::string>& t = line.tokens;
+    if (t.empty()) {
+      continue;
+    }
+    if (t[0] == "bec_model") {
+      return;
+    }
+    bool consumer = t[0] == "compute_dpdt";
+    if (t[0] == "dump_xyz" || t[0] == "dump_netcdf") {
+      for (size_t n = 3; n < t.size(); ++n) {
+        consumer = consumer || t[n] == "bec";
+      }
+    }
+    if (t[0] == "add_efield") {
+      // an explicit bec mode, or the default mode (bec) of a qNEP potential
+      consumer = t.back() == "bec" || (qnep && (t.size() == 4 || t.size() == 6));
+    }
+    if (consumer) {
+      std::string message = "bec_model must appear before the actions that use the BEC ";
+      message += "(add_efield bec, compute_dpdt, dump_xyz/dump_netcdf bec); found " + t[0];
+      message += " on line " + std::to_string(line.line_number) + " before it.";
+      PRINT_INPUT_ERROR(message.c_str());
+    }
+  }
+}
+
+GPU_Vector<float>& Force::get_bec_source()
+{
+  if (bec_models_.empty()) {
+    return potentials[0]->get_bec_reference();
+  }
+  return bec_mean_;
+}
+
+static __global__ void accumulate_bec(const int n, const float* g_in, float* g_sum, const int first)
+{
+  const int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i < n) {
+    g_sum[i] = first ? g_in[i] : g_sum[i] + g_in[i];
+  }
+}
+
+static __global__ void scale_bec_mean(const int n, const float number_of_models, float* g_sum)
+{
+  const int i = blockIdx.x * blockDim.x + threadIdx.x;
+  if (i < n) {
+    g_sum[i] /= number_of_models;
+  }
+}
+
+void Force::compute_bec_models(
+  const int number_of_atoms,
+  Box& box,
+  GPU_Vector<double>& position_per_atom,
+  GPU_Vector<int>& type,
+  const std::vector<Group>& group)
+{
+  const int n9 = number_of_atoms * 9;
+  for (size_t m = 0; m < bec_models_.size(); ++m) {
+    // Energy, force and virial of a bec_model model are never used (DR-012 R3).
+    initialize_properties<<<(number_of_atoms - 1) / 128 + 1, 128>>>(
+      number_of_atoms,
+      bec_scratch_force_.data(),
+      bec_scratch_force_.data() + number_of_atoms,
+      bec_scratch_force_.data() + number_of_atoms * 2,
+      bec_scratch_potential_.data(),
+      bec_scratch_virial_.data());
+    GPU_CHECK_KERNEL
+    compute_single_potential(
+      *bec_models_[m],
+      box,
+      position_per_atom,
+      type,
+      group,
+      bec_scratch_potential_,
+      bec_scratch_force_,
+      bec_scratch_virial_);
+    // fixed summation order over the models
+    accumulate_bec<<<(n9 - 1) / 128 + 1, 128>>>(
+      n9, bec_models_[m]->get_bec_reference().data(), bec_mean_.data(), m == 0 ? 1 : 0);
+    GPU_CHECK_KERNEL
+  }
+  scale_bec_mean<<<(n9 - 1) / 128 + 1, 128>>>(
+    n9, static_cast<float>(bec_models_.size()), bec_mean_.data());
+  GPU_CHECK_KERNEL
+}
+
 void Force::compute_potentials(
   const int number_of_atoms,
   Box& box,
@@ -539,6 +729,10 @@ void Force::compute_potentials(
     GPU_CHECK_KERNEL
   } else {
     PRINT_INPUT_ERROR("Invalid mode for multiple potentials.\n");
+  }
+  force_computed_ = true;
+  if (!bec_models_.empty()) {
+    compute_bec_models(number_of_atoms, box, position_per_atom, type, group);
   }
 }
 

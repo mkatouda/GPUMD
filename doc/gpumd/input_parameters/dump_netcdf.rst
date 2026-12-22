@@ -89,6 +89,8 @@ Currently, the following optional arguments are accepted:
        - ``(atom, grouping_method)``
        - --
 
+  The ``bec`` variable is the BEC of the ``potential`` model, or, if :ref:`bec_model <kw_bec_model>` is given, the mean BEC of the ``bec_model`` models.
+
   The ``unwrapped_position`` option keeps wrapped positions in ``coordinates`` and adds
   ``unwrapped_coordinates``. The ``unwrapped_position_only`` option writes only unwrapped
   positions in ``coordinates`` and adds the global attribute ``position_mode=unwrapped``.

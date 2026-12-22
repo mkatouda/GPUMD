@@ -263,9 +263,11 @@ DUMP_NETCDF::DUMP_NETCDF(
   const std::vector<std::string>& tokens,
   const std::vector<Group>& groups,
   Atom& atom,
-  bool is_nep_charge)
+  bool is_nep_charge,
+  bool bec_from_model)
 {
   is_nep_charge_ = is_nep_charge;
+  bec_from_model_ = bec_from_model;
 
   parse(tokens, groups);
 
@@ -370,7 +372,7 @@ void DUMP_NETCDF::parse(const std::vector<std::string>& tokens, const std::vecto
       }
       compression_seen = true;
     } else if (!parse_dump_quantity(
-                 tokens[k], quantities_, is_nep_charge_, groups, "dump_netcdf")) {
+                 tokens[k], quantities_, is_nep_charge_, groups, "dump_netcdf", bec_from_model_)) {
       PRINT_INPUT_ERROR("Unrecognized argument in dump_netcdf.\n");
     }
   }
@@ -1022,7 +1024,7 @@ void DUMP_NETCDF::write(const double global_time, const Box& box, Atom& atom, Fo
     put_packed(charge_var, atom_start, atom_count);
   }
   if (quantities_.has_bec_) {
-    stage(force.get_potential(0).get_bec_reference(), 9, gather_float_, host_float_);
+    stage(force.get_bec_source(), 9, gather_float_, host_float_);
     pack_tensor_by_precision(
       precision_,
       number_to_dump,

@@ -142,7 +142,14 @@ public:
     float B;
   };
 
-  NEP_Charge(const char* file_potential, const int num_atoms, const RunInput& run_input);
+  // bec_only: BEC-only model (a `bec_model` model of Force, DR-012). The BEC is always filled, by
+  // the same kernels as in the full path; the force, energy, virial, Ewald/PPPM and D3/D2 work is
+  // skipped, and the model does not read the run.in D3/D2 lines.
+  NEP_Charge(
+    const char* file_potential,
+    const int num_atoms,
+    const RunInput& run_input,
+    const bool bec_only = false);
   virtual ~NEP_Charge(void);
   virtual void compute(
     Box& box,
@@ -194,6 +201,7 @@ private:
   void find_k_and_G(const double* box);
 
   bool need_bec = false;
+  bool bec_only_ = false;
   void check_need_bec(const RunInput& run_input);
   bool use_pppm = true; // use PPPM by default
   double pppm_spacing;

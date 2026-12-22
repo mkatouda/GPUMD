@@ -140,7 +140,7 @@ void Compute_dpdt::end_of_step(
     return;
 
   const int N = atom.number_of_atoms;
-  GPU_Vector<float>& bec = force.get_potential(0).get_bec_reference();
+  GPU_Vector<float>& bec = force.get_bec_source();
   gpu_compute_dpdt<<<(N - 1) / 64 + 1, 64>>>(
     N,
     bec.data(),
@@ -185,12 +185,13 @@ void Compute_dpdt::post_run(
   fclose(fid);
 }
 
-void Compute_dpdt::parse(const std::vector<std::string>& tokens, bool is_nep_charge)
+void Compute_dpdt::parse(
+  const std::vector<std::string>& tokens, bool is_nep_charge, bool bec_from_model)
 {
   const int num_param = tokens.size();
   printf("Compute dp/dt.\n");
 
-  if (!is_nep_charge) {
+  if (!is_nep_charge && !bec_from_model) {
     PRINT_INPUT_ERROR("cannot use compute_dpdt for a non-NEP-Charge model.\n");
   }
 
@@ -207,8 +208,9 @@ void Compute_dpdt::parse(const std::vector<std::string>& tokens, bool is_nep_cha
   printf("    sample interval is %d.\n", sample_interval);
 }
 
-Compute_dpdt::Compute_dpdt(const std::vector<std::string>& tokens, bool is_nep_charge)
+Compute_dpdt::Compute_dpdt(
+  const std::vector<std::string>& tokens, bool is_nep_charge, bool bec_from_model)
 {
-  parse(tokens, is_nep_charge);
+  parse(tokens, is_nep_charge, bec_from_model);
   action_name = "compute_dpdt";
 }

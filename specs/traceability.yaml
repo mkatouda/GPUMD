@@ -98,6 +98,14 @@ requirements:
     verification: [specs/verification/VER-0045-nep-bec-term-output/README.md]
     tests: [tests_pytest/test_nep_bec_terms.py]   # AC-1 (synthetic), AC-3, AC-4, AC-5 done; AC-2: 1e-6 absolute not met vs bec_train.out (its own %g rounding, max 5.1e-6; new files %.8g by human decision); reviews and --suite full open
     status: partial
+  - id: DR-012
+    title: BEC for add_efield / compute_dpdt / dump BEC taken from separate qNEP model(s) (bec_model)
+    source: specs/requirements/DR-012-bec-from-separate-model.md
+    design: specs/design/DES-0008-bec-model.md
+    adrs: [specs/decisions/ADR-0012-bec-model-keyword.md]
+    verification: [specs/verification/VER-0046-bec-model/README.md]
+    tests: [tests_pytest/test_bec_model.py]   # stage a+b implemented in worktree (not merged); AC-1..AC-11 (AC-1 amended: most-frequent output, AC-10/AC-11 added); 3 independent reviews done, findings addressed (VER-0046); run_regression.py --suite full vs b64adf1f (both -DDEBUG, sm_86): 257 passed, 0 failed, relations 25/25 (2026-12-22); open: merge, DR-012 R8 wording (unapproved), HIP/PIMD/WPE unverified
+    status: partial
 # Example entry:
 # - id: DR-001
 #   title: Short requirement title

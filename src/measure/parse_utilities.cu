@@ -103,7 +103,8 @@ bool parse_dump_quantity(
   DumpQuantities& quantities,
   const bool is_nep_charge,
   const std::vector<Group>& groups,
-  const char* keyword)
+  const char* keyword,
+  const bool bec_from_model)
 {
   if (token == "velocity") {
     set_quantity(quantities.has_velocity_, token, keyword);
@@ -131,6 +132,8 @@ bool parse_dump_quantity(
     set_quantity(quantities.has_bec_, token, keyword);
     if (is_nep_charge) {
       printf("    has BEC predicted by NEP-charge.\n");
+    } else if (bec_from_model) {
+      printf("    has BEC from the bec_model model(s).\n");
     } else {
       PRINT_INPUT_ERROR("Cannot output BEC for a non-NEP-charge model.\n");
     }

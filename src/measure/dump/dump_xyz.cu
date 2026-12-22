@@ -63,9 +63,11 @@ Dump_XYZ::Dump_XYZ(
   const std::vector<std::string>& tokens,
   const std::vector<Group>& groups,
   Atom& atom,
-  bool is_nep_charge_input)
+  bool is_nep_charge_input,
+  bool bec_from_model)
 {
   is_nep_charge = is_nep_charge_input;
+  bec_from_model_ = bec_from_model;
 
   parse(tokens, groups);
 
@@ -182,7 +184,8 @@ void Dump_XYZ::parse(const std::vector<std::string>& tokens, const std::vector<G
       printf("    split every %d frames.\n", split_frames_);
       continue;
     }
-    if (!parse_dump_quantity(tokens[m], quantities, is_nep_charge, groups, "dump_xyz")) {
+    if (!parse_dump_quantity(
+          tokens[m], quantities, is_nep_charge, groups, "dump_xyz", bec_from_model_)) {
       PRINT_INPUT_ERROR("Unrecognized argument in dump_xyz.\n");
     }
   }
@@ -417,7 +420,7 @@ void Dump_XYZ::end_of_step(
     }
   }
   if (quantities.has_bec_) {
-    GPU_Vector<float>& gpu_bec = force.get_potential(0).get_bec_reference();
+    GPU_Vector<float>& gpu_bec = force.get_bec_source();
     gpu_bec.copy_to_host(cpu_bec_.data());
   }
   if (quantities.has_velocity_) {

@@ -30,6 +30,7 @@
 class RunInput;
 class Spin_Runtime;
 class Atom;
+class NEP_Charge;
 
 class Force
 {
@@ -39,6 +40,20 @@ public:
 
   void parse_potential(
     const std::vector<std::string>& tokens, const Box& box, Atom& atom, const RunInput& run_input);
+
+  // `bec_model <file1> [<file2> ...]` (DR-012): BEC from separate qNEP charge_transfer model(s)
+  void parse_bec_model(
+    const std::vector<std::string>& tokens, const Box& box, Atom& atom, const RunInput& run_input);
+
+  bool has_bec_models() const { return !bec_models_.empty(); }
+
+  // Input error if run.in has a BEC consumer (add_efield bec, compute_dpdt, dump_xyz/dump_netcdf bec)
+  // before its bec_model line. Does nothing when run.in has no bec_model.
+  static void check_bec_model_order(const RunInput& run_input, const std::string& first_potential);
+
+  // BEC used by add_efield, compute_dpdt and the bec dumps: the mean of the bec_model models if
+  // any, else the BEC of the first potential. Layout bec[atom + N * (3 * beta + alpha)].
+  GPU_Vector<float>& get_bec_source();
 
   void compute(
     Box& box,
@@ -121,6 +136,21 @@ private:
   bool has_non_nep = false;
   std::string multiple_potentials_mode_ = "observe"; // "observe" or "average"
   std::string atom_types[NUM_ELEMENTS];
+
+  // bec_model (DR-012): models used only for their BEC. They are not entries of `potentials`;
+  // their energy, force and virial go to scratch buffers that nothing reads.
+  std::vector<std::unique_ptr<NEP_Charge>> bec_models_;
+  GPU_Vector<float> bec_mean_;
+  GPU_Vector<double> bec_scratch_potential_;
+  GPU_Vector<double> bec_scratch_force_;
+  GPU_Vector<double> bec_scratch_virial_;
+  bool force_computed_ = false; // bec_model must precede the first force evaluation
+  void compute_bec_models(
+    const int number_of_atoms,
+    Box& box,
+    GPU_Vector<double>& position_per_atom,
+    GPU_Vector<int>& type,
+    const std::vector<Group>& group);
 
   void check_types(const std::string& file_potential);
   void prepare_compute(
